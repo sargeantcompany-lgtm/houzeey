@@ -46,7 +46,8 @@ async function request<T>(path: string, options: { method?: string; body?: unkno
   let res: Response;
   try {
     res = await fetch(API_URL + path, { method: options.method || 'GET', headers, body });
-  } catch {
+  } catch (e) {
+    console.warn(`Request to ${path} failed:`, e);
     throw new ApiError('No internet connection. Please try again.', 0);
   }
   const data = await res.json().catch(() => ({}));

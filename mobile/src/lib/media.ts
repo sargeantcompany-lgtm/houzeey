@@ -82,12 +82,15 @@ export async function uploadVideo(video: Video, url: string, headers: Record<str
   }
 }
 
-// Phones: React Native's FormData takes { uri, name, type }. Browser preview: a real Blob.
+// Phones: Expo's fetch can't send React Native's { uri, name, type } parts (it throws before
+// any request is made), so pass a part it can read the bytes from. Browser preview: a real Blob.
 export async function appendFile(form: FormData, field: string, file: Photo) {
   if (Platform.OS === 'web') {
     const blob = await (await fetch(file.uri)).blob();
     form.append(field, blob, file.name.replace(/.jpg$/, blob.type === 'image/png' ? '.png' : '.jpg'));
     return;
   }
-  form.append(field, { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+  const onDisk = new File(file.uri);
+  const part = { name: file.name, type: file.type, size: onDisk.size, bytes: () => onDisk.bytes() };
+  form.append(field, part as unknown as Blob);
 }
