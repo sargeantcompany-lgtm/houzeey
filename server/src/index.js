@@ -414,7 +414,7 @@ app.set('trust proxy', 1)
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 20,
-  skip: req => req.method === 'GET' || req.path === '/me',
+  skip: req => req.method === 'GET' || ['/me', '/logout'].includes(req.path),
   message: { error: 'Too many attempts, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
