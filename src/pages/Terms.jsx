@@ -1,3 +1,4 @@
+import { LEGAL_EMAIL, LEGAL_ENTITY, LEGAL_UPDATED } from '../siteConfig'
 import './Legal.css'
 
 export default function Terms() {
@@ -6,7 +7,7 @@ export default function Terms() {
       <div className="container">
         <div className="legal-card">
           <h1>Terms of Service</h1>
-          <p className="legal-updated">Last updated: March 2026</p>
+          <p className="legal-updated">Last updated: {LEGAL_UPDATED}</p>
 
           <div className="legal-content">
             <div className="legal-notice">
@@ -14,7 +15,7 @@ export default function Terms() {
             </div>
 
             <h2>1. About Houzeey</h2>
-            <p>Houzeey Pty Ltd ("Houzeey", "we", "our") operates an online platform that connects Australian property buyers and private owners selling their homes. Agency and buyer-agent listings are not accepted. By using the platform, you agree to these Terms.</p>
+            <p>{LEGAL_ENTITY} ("Houzeey", "we", "our") operates an online platform that connects Australian property buyers and private owners selling their homes. Agency and buyer-agent listings are not accepted. By using the platform, you agree to these Terms.</p>
 
             <h2>2. Eligibility</h2>
             <p>You must be 18 years or older and legally capable of entering contracts under Australian law to use Houzeey. By registering, you confirm this.</p>
@@ -49,7 +50,7 @@ export default function Terms() {
             <p>You must not:</p>
             <ul>
               <li>Post fraudulent, misleading or deceptive listings</li>
-              <li>Engage in any form of property fraud, rent-to-buy scam, or similar</li>
+              <li>Engage in property fraud, scams or similar conduct</li>
               <li>Harass, threaten or abuse other users</li>
               <li>Attempt to circumvent the platform's security measures</li>
               <li>Use automated scraping tools without written permission</li>
@@ -60,7 +61,7 @@ export default function Terms() {
             <p>To the maximum extent permitted by law, Houzeey's liability for any claim is limited to the greater of AUD $100 or the fees paid by you to Houzeey in the 3 months preceding the claim. We are not liable for any property transaction that does not proceed or for losses arising from relying on platform content.</p>
 
             <h2>11. Intellectual Property</h2>
-            <p>All platform content, design and code is owned by Houzeey Pty Ltd. Property photos and descriptions remain the property of the listing owner but you grant Houzeey a licence to display them on the platform.</p>
+            <p>All platform content, design and code is owned by {LEGAL_ENTITY}. Property photos and descriptions remain the property of the listing owner but you grant Houzeey a licence to display them on the platform.</p>
 
             <h2>12. Governing Law</h2>
             <p>These Terms are governed by the laws of New South Wales, Australia. Any disputes will be subject to the exclusive jurisdiction of NSW courts.</p>
@@ -69,7 +70,7 @@ export default function Terms() {
             <p>We may update these Terms from time to time. Continued use of the platform after changes constitutes acceptance of the updated Terms.</p>
 
             <h2>14. Contact</h2>
-            <p>For legal enquiries: <strong>legal@houzeey.com</strong></p>
+            <p>For legal enquiries: <a href={`mailto:${LEGAL_EMAIL}`}>{LEGAL_EMAIL}</a></p>
           </div>
         </div>
       </div>

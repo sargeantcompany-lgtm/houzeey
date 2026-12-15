@@ -1,3 +1,4 @@
+import { LEGAL_ENTITY, LEGAL_UPDATED, PRIVACY_EMAIL } from '../siteConfig'
 import './Legal.css'
 
 export default function Privacy() {
@@ -6,10 +7,10 @@ export default function Privacy() {
       <div className="container">
         <div className="legal-card">
           <h1>Privacy Policy</h1>
-          <p className="legal-updated">Last updated: March 2026</p>
+          <p className="legal-updated">Last updated: {LEGAL_UPDATED}</p>
 
           <div className="legal-content">
-            <p>Houzeey Pty Ltd ("Houzeey") is committed to protecting your privacy. This policy describes how we collect, use, store and disclose your personal information in accordance with the Privacy Act 1988 (Cth) and the Australian Privacy Principles (APPs).</p>
+            <p>{LEGAL_ENTITY} ("Houzeey") is committed to protecting your privacy. This policy describes how we collect, use, store and disclose your personal information in accordance with the Privacy Act 1988 (Cth) and the Australian Privacy Principles (APPs).</p>
 
             <h2>1. What we collect</h2>
             <p>We collect information you provide directly:</p>
@@ -38,7 +39,7 @@ export default function Privacy() {
             <p>We do not sell your personal information. We may share it with:</p>
             <ul>
               <li><strong>Other users:</strong> Your name, listing data, and publicly visible profile information is shown to other users as necessary for transactions</li>
-              <li><strong>Service providers:</strong> Cloud hosting (Railway), email delivery, payment processing — subject to data processing agreements</li>
+              <li><strong>Service providers:</strong> Cloud hosting (Railway) and email delivery (Google) — subject to data processing agreements</li>
               <li><strong>Law enforcement:</strong> Where required by law, court order or to prevent fraud/harm</li>
             </ul>
 
@@ -76,8 +77,8 @@ export default function Privacy() {
             <p>We'll notify users of material changes to this policy via email or prominent notice on the platform.</p>
 
             <h2>11. Contact us</h2>
-            <p>Privacy queries: <strong>privacy@houzeey.com</strong><br />
-            Houzeey Pty Ltd, Australia</p>
+            <p>Privacy queries: <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a><br />
+            {LEGAL_ENTITY}, Australia</p>
           </div>
         </div>
       </div>
