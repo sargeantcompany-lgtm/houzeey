@@ -1,12 +1,17 @@
 import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
+import { checkIds, isUuid } from '../middleware/ids.js'
 
 const router = Router()
+checkIds(router, 'userId')
 
 // GET /api/reviews/:userId — get reviews for a user
 router.get('/:userId', async (req, res) => {
   try {
+    const user = await pool.query('SELECT 1 FROM users WHERE id = $1', [req.params.userId])
+    if (!user.rowCount) return res.status(404).json({ error: 'User not found' })
+
     const reviews = await pool.query(`
       SELECT r.*, u.name AS reviewer_name, u.avatar_url AS reviewer_avatar
       FROM reviews r
@@ -37,6 +42,9 @@ router.post('/', requireAuth, async (req, res) => {
 
   if (!reviewee_id || !rating) {
     return res.status(400).json({ error: 'reviewee_id and rating are required' })
+  }
+  if (!isUuid(reviewee_id) || (listing_id && !isUuid(listing_id))) {
+    return res.status(400).json({ error: 'That id is not valid.' })
   }
   if (reviewee_id === req.user.id) {
     return res.status(400).json({ error: 'Cannot review yourself' })

@@ -1,8 +1,10 @@
 import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
+import { checkIds } from '../middleware/ids.js'
 
 const router = Router()
+checkIds(router, 'listingId', 'slotId', 'id')
 
 // GET /api/inspections/listing/:listingId/slots — get available slots for a listing
 router.get('/listing/:listingId/slots', async (req, res) => {
@@ -119,8 +121,12 @@ router.post('/book/:slotId', requireAuth, async (req, res) => {
       [req.params.slotId]
     )
 
-    if (slot.rows.length === 0) return res.status(404).json({ error: 'Slot not found' })
-    if (slot.rows[0].is_booked) return res.status(409).json({ error: 'Slot already booked' })
+    if (slot.rows.length === 0 || slot.rows[0].is_booked) {
+      await client.query('ROLLBACK')
+      return slot.rows.length === 0
+        ? res.status(404).json({ error: 'Slot not found' })
+        : res.status(409).json({ error: 'Slot already booked' })
+    }
 
     const s = slot.rows[0]
 
@@ -157,10 +163,14 @@ router.delete('/:id', requireAuth, async (req, res) => {
     await client.query('BEGIN')
 
     const insp = await client.query('SELECT * FROM inspections WHERE id = $1', [req.params.id])
-    if (insp.rows.length === 0) return res.status(404).json({ error: 'Inspection not found' })
+    if (insp.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return res.status(404).json({ error: 'Inspection not found' })
+    }
 
     const i = insp.rows[0]
     if (i.booker_id !== req.user.id && i.owner_id !== req.user.id) {
+      await client.query('ROLLBACK')
       return res.status(403).json({ error: 'Not authorised' })
     }
 

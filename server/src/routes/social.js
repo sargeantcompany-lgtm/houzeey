@@ -1,10 +1,12 @@
 import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth, optionalAuth } from '../middleware/auth.js'
+import { checkIds } from '../middleware/ids.js'
 import { createPlaybackUrls, isBucketConfigured } from '../services/videoStorage.js'
 
 // Social layer for the Craft-style feed: posts, likes and comments.
 const router = Router()
+checkIds(router, 'id')
 
 // Same visibility rule as public search: active sale listings from verified
 // private sellers whose solicitor review is approved (under offer still shows).

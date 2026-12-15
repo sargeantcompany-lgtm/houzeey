@@ -1,21 +1,16 @@
 import { Router } from 'express'
 import pool from '../db.js'
-import { notify } from '../notify.js'
-import { sendEmail } from '../email.js'
+import { notify, notifyAndEmail } from '../notify.js'
+import { escapeHtml, sendEmail, siteUrl } from '../email.js'
 import { requireAuth } from '../middleware/auth.js'
+import { checkIds, isUuid } from '../middleware/ids.js'
 
 const router = Router()
-
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
-}
-
-function siteUrl() {
-  return String(process.env.CLIENT_URL || 'http://localhost:5173').split(',')[0].trim().replace(/\/$/, '')
-}
+checkIds(router, 'id')
 
 // All buyer/seller messaging stays inside Houzeey. After each message:
-//  - each recipient gets an in-app notification (bell) linking to Messages
+//  - each recipient gets an in-app notification (bell) linking to Messages, and an email
+//    for the first unread message only, so a quick chat doesn't fill their inbox
 //  - the site owner gets an email copy of the full message (MESSAGE_ALERT_EMAIL,
 //    falling back to ADMIN_EMAIL). Failures are logged, never block sending.
 async function alertNewMessage(conversationId, senderId, content) {
@@ -41,11 +36,17 @@ async function alertNewMessage(conversationId, senderId, content) {
       : 'a general enquiry'
     const preview = content.length > 140 ? content.slice(0, 137) + '…' : content
 
-    await Promise.all(recipients.rows.map(r => notify(r.id, {
+    const unread = await pool.query(
+      'SELECT COUNT(*)::int AS n FROM messages WHERE conversation_id = $1 AND sender_id = $2 AND read = FALSE',
+      [conversationId, senderId]
+    )
+    const alert = unread.rows[0].n > 1 ? notify : notifyAndEmail
+    await Promise.all(recipients.rows.map(r => alert(r.id, {
       type: 'message',
       title: `New message from ${row.sender_name}`,
       body: preview,
       link: '/messages',
+      buttonText: 'Read and reply',
     })))
 
     const ownerEmail = process.env.MESSAGE_ALERT_EMAIL || process.env.ADMIN_EMAIL
@@ -126,6 +127,9 @@ router.post('/', requireAuth, async (req, res) => {
 
   if (!recipient_id || !message) {
     return res.status(400).json({ error: 'recipient_id and message are required' })
+  }
+  if (!isUuid(recipient_id) || (listing_id && !isUuid(listing_id))) {
+    return res.status(400).json({ error: 'That id is not valid.' })
   }
   if (recipient_id === req.user.id) {
     return res.status(400).json({ error: 'Cannot message yourself' })

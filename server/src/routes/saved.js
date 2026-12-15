@@ -1,8 +1,10 @@
 import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
+import { checkIds } from '../middleware/ids.js'
 
 const router = Router()
+checkIds(router, 'listing_id')
 
 // GET /api/saved — list saved listings
 router.get('/', requireAuth, async (req, res) => {

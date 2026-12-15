@@ -3,12 +3,15 @@ import crypto from 'crypto'
 import { body, validationResult } from 'express-validator'
 import pool from '../db.js'
 import { requireAuth, optionalAuth } from '../middleware/auth.js'
+import { checkIds } from '../middleware/ids.js'
+import { cleanEmail } from '../accounts.js'
 import { upload } from '../middleware/upload.js'
 import { saveImage } from '../services/imageStorage.js'
 import { createPlaybackUrls, isBucketConfigured } from '../services/videoStorage.js'
-import { sendEmail } from '../email.js'
+import { escapeHtml, sendEmail, siteUrl } from '../email.js'
 
 const router = Router()
+checkIds(router, 'id')
 
 // Features a seller can tick on the listing form (shown as a tick list on the property page).
 const LISTING_FEATURES = new Set([
@@ -18,16 +21,6 @@ const LISTING_FEATURES = new Set([
 function parseFeatures(value) {
   const list = Array.isArray(value) ? value : String(value || '').split(',')
   return [...new Set(list.map(v => String(v).trim()).filter(v => LISTING_FEATURES.has(v)))]
-}
-
-function buildImageUrl(req, imageId) {
-  return `${req.protocol}://${req.get('host')}/api/images/${imageId}`
-}
-
-function escapeHtml(value) {
-  return String(value || '').replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character])
 }
 
 function parseIntegerQuery(value, fallback, max) {
@@ -44,26 +37,41 @@ function parsePriceQuery(value) {
   return { value: parsed, valid: Number.isFinite(parsed) && parsed <= 999999999999 }
 }
 
+const SORTS = {
+  newest: 'l.created_at DESC',
+  price_asc: 'l.price ASC',
+  price_desc: 'l.price DESC',
+}
+
 // GET /api/listings — browse with filters
 router.get('/', optionalAuth, async (req, res) => {
-  const { type, suburb, state, beds, min_price, max_price, property_type, sort, limit, offset } = req.query
-  const bedFilter = parseIntegerQuery(beds, null, 100)
-  const bathFilter = parseIntegerQuery(req.query.baths, null, 100)
-  const carFilter = parseIntegerQuery(req.query.cars, null, 100)
-  const minLandFilter = parseIntegerQuery(req.query.min_land_size, null, 2147483647)
-  const maxLandFilter = parseIntegerQuery(req.query.max_land_size, null, 2147483647)
-  const limitFilter = parseIntegerQuery(limit, 20, 60)
-  const offsetFilter = parseIntegerQuery(offset, 0, 1000000)
-  const minPriceFilter = parsePriceQuery(min_price)
-  const maxPriceFilter = parsePriceQuery(max_price)
+  const { type, suburb, state, property_type } = req.query
+  const sort = req.query.sort || 'newest'
+  const whole = (name, max, fallback = null) => ({ name, max, ...parseIntegerQuery(req.query[name], fallback, max) })
+  const bedFilter = whole('beds', 100)
+  const bathFilter = whole('baths', 100)
+  const carFilter = whole('cars', 100)
+  const minLandFilter = whole('min_land_size', 2147483647)
+  const maxLandFilter = whole('max_land_size', 2147483647)
+  const limitFilter = whole('limit', 60, 20)
+  const offsetFilter = whole('offset', 1000000, 0)
+  // minPrice / maxPrice are accepted as other spellings of min_price / max_price.
+  const minPriceFilter = parsePriceQuery(req.query.min_price ?? req.query.minPrice)
+  const maxPriceFilter = parsePriceQuery(req.query.max_price ?? req.query.maxPrice)
 
-  if (
-    !bedFilter.valid || !bathFilter.valid || !carFilter.valid ||
-    !minLandFilter.valid || !maxLandFilter.valid ||
-    !limitFilter.valid || limitFilter.value < 1 || !offsetFilter.valid ||
-    !minPriceFilter.valid || !maxPriceFilter.valid
-  ) {
-    return res.status(400).json({ error: 'Search filters must use valid non-negative values.' })
+  if (typeof sort !== 'string' || !Object.hasOwn(SORTS, sort)) {
+    return res.status(400).json({ error: `sort must be one of: ${Object.keys(SORTS).join(', ')}.` })
+  }
+  if (!limitFilter.valid || limitFilter.value < 1) {
+    return res.status(400).json({ error: 'limit must be a whole number from 1 to 60.' })
+  }
+  if (!minPriceFilter.valid) return res.status(400).json({ error: 'The minimum price must be a number, like 500000.' })
+  if (!maxPriceFilter.valid) return res.status(400).json({ error: 'The maximum price must be a number, like 900000.' })
+  for (const filter of [bedFilter, bathFilter, carFilter, minLandFilter, maxLandFilter, offsetFilter]) {
+    if (!filter.valid) return res.status(400).json({ error: `${filter.name} must be a whole number from 0 to ${filter.max}.` })
+  }
+  if ([suburb, state, property_type, type].some(value => value !== undefined && typeof value !== 'string')) {
+    return res.status(400).json({ error: 'Use each search filter once.' })
   }
   if (minPriceFilter.value != null && maxPriceFilter.value != null && minPriceFilter.value > maxPriceFilter.value) {
     return res.status(400).json({ error: 'Minimum price cannot exceed maximum price.' })
@@ -92,13 +100,6 @@ router.get('/', optionalAuth, async (req, res) => {
   if (maxPriceFilter.value != null) { conditions.push(`l.price <= $${p++}`); params.push(maxPriceFilter.value) }
   if (property_type) { conditions.push(`l.property_type = $${p++}`); params.push(property_type) }
 
-  const orderMap = {
-    'price_asc': 'l.price ASC',
-    'price_desc': 'l.price DESC',
-    'newest': 'l.created_at DESC',
-  }
-  const orderBy = orderMap[sort] || 'l.created_at DESC'
-
   const where = conditions.join(' AND ')
 
   try {
@@ -116,7 +117,7 @@ router.get('/', optionalAuth, async (req, res) => {
         WHERE listing_id = l.id ORDER BY created_at DESC LIMIT 1
       ) sr ON TRUE
       WHERE ${where}
-      ORDER BY ${orderBy}
+      ORDER BY ${SORTS[sort]}
       LIMIT $${p++} OFFSET $${p++}
     `, [...params, limitFilter.value, offsetFilter.value])
 
@@ -225,27 +226,44 @@ router.get('/:id', optionalAuth, async (req, res) => {
   }
 })
 
+const STATES = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT']
+const requiredText = (field, message, max) => body(field).trim()
+  .notEmpty().withMessage(message).bail()
+  .isLength({ max }).withMessage(`Keep this under ${max} characters.`)
+const optionalCount = (field, max) => body(field).optional({ values: 'falsy' })
+  .isInt({ min: 0, max }).withMessage(`Enter a whole number from 0 to ${max.toLocaleString('en-AU')}.`)
+
+// Replies with every problem, so the form can show each one beside its field.
+function fieldErrors(res, errors) {
+  return res.status(400).json({ error: errors[0].message, errors })
+}
+
 // POST /api/listings — create listing with images
 router.post('/', requireAuth, upload.array('images', 20), [
-  body('type').equals('sale'),
-  body('property_type').isIn(['house', 'apartment', 'townhouse', 'unit', 'land', 'rural']),
-  body('title').trim().notEmpty(),
-  body('address').trim().notEmpty(),
-  body('suburb').trim().notEmpty(),
-  body('state').isIn(['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT']),
-  body('postcode').matches(/^\d{4}$/),
-  body('price').isNumeric(),
-  body('price_display').optional().isIn(['exact', 'contact', 'range']),
-  body('price_max').optional({ values: 'falsy' }).isNumeric(),
-  body('solicitor_name').trim().notEmpty(),
-  body('solicitor_firm').trim().notEmpty(),
-  body('solicitor_email').isEmail().normalizeEmail(),
-  body('solicitor_registration_number').trim().notEmpty(),
-  body('solicitor_state').isIn(['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT']),
+  body('type').equals('sale').withMessage('Houzeey only accepts private property sales.'),
+  body('property_type').isIn(['house', 'apartment', 'townhouse', 'unit', 'land', 'rural']).withMessage('Choose a property type.'),
+  requiredText('title', 'Add a headline.', 255),
+  requiredText('address', 'Enter the street address.', 255),
+  requiredText('suburb', 'Enter the suburb.', 100),
+  body('state').isIn(STATES).withMessage('Choose a state or territory.'),
+  body('postcode').trim().matches(/^\d{4}$/).withMessage('Enter a 4-digit postcode.'),
+  optionalCount('beds', 100),
+  optionalCount('baths', 100),
+  optionalCount('cars', 100),
+  optionalCount('land_size', 2147483647),
+  body('price').isFloat({ min: 0, max: 9999999999 }).withMessage('Enter the asking price as a number, like 850000.'),
+  body('price_display').optional().isIn(['exact', 'contact', 'range']).withMessage('Choose how the price is shown.'),
+  body('price_max').optional({ values: 'falsy' }).isFloat({ min: 0, max: 9999999999 }).withMessage('Enter the top price as a number, like 900000.'),
+  requiredText('solicitor_name', "Enter your solicitor or conveyancer's name.", 255),
+  requiredText('solicitor_firm', 'Enter the name of their firm.', 255),
+  body('solicitor_email').customSanitizer(cleanEmail).isEmail().withMessage('Enter a valid work email, like name@lawfirm.com.au.'),
+  body('solicitor_phone').optional({ values: 'falsy' }).trim().isLength({ max: 50 }).withMessage('Keep this under 50 characters.'),
+  requiredText('solicitor_registration_number', 'Enter their registration number.', 100),
+  body('solicitor_state').isIn(STATES).withMessage('Choose the state they are registered in.'),
 ], async (req, res) => {
   const errors = validationResult(req)
   if (!errors.isEmpty()) {
-    return res.status(400).json({ error: errors.array()[0].msg })
+    return fieldErrors(res, errors.array({ onlyFirstError: true }).map(e => ({ field: e.path, message: e.msg })))
   }
 
   const {
@@ -256,10 +274,10 @@ router.post('/', requireAuth, upload.array('images', 20), [
   } = req.body
 
   if (price_display === 'range' && (!price_max || Number(price_max) <= Number(price))) {
-    return res.status(400).json({ error: 'The maximum asking price must be greater than the minimum.' })
+    return fieldErrors(res, [{ field: 'price_max', message: 'The maximum asking price must be greater than the minimum.' }])
   }
   if (price_display !== 'contact' && Number(price) <= 0) {
-    return res.status(400).json({ error: 'Enter an asking price or choose Contact for price.' })
+    return fieldErrors(res, [{ field: 'price', message: 'Enter an asking price or choose Contact for price.' }])
   }
 
   const seller = await pool.query('SELECT role, verified FROM users WHERE id = $1', [req.user.id])
@@ -309,10 +327,9 @@ router.post('/', requireAuth, upload.array('images', 20), [
     if (req.files && req.files.length > 0) {
       for (let i = 0; i < req.files.length; i++) {
         const file = req.files[i]
-        const imageId = await saveImage(client, {
+        await saveImage(client, req, {
           listingId: listing.id, buffer: file.buffer, mimetype: file.mimetype, order: i,
         })
-        await client.query('UPDATE listing_images SET url = $1 WHERE id = $2', [buildImageUrl(req, imageId), imageId])
       }
     }
 
@@ -326,7 +343,7 @@ router.post('/', requireAuth, upload.array('images', 20), [
     if (client) client.release()
   }
 
-  const reviewUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/solicitor-review/${reviewToken}`
+  const reviewUrl = `${siteUrl()}/solicitor-review/${reviewToken}`
   const safeSolicitorName = escapeHtml(solicitor_name)
   const safeTitle = escapeHtml(title)
   const safeSuburb = escapeHtml(suburb)
@@ -429,7 +446,7 @@ router.post('/:id/solicitor-review/resend', requireAuth, async (req, res) => {
     if (client) client.release()
   }
 
-  const reviewUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/solicitor-review/${reviewToken}`
+  const reviewUrl = `${siteUrl()}/solicitor-review/${reviewToken}`
   try {
     await sendEmail({
       to: review.solicitor_email,
@@ -577,7 +594,7 @@ router.put('/:id', requireAuth, upload.array('images', 20), async (req, res) => 
   }
 
   if (propertyChanged) {
-    const reviewUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/solicitor-review/${reviewToken}`
+    const reviewUrl = `${siteUrl()}/solicitor-review/${reviewToken}`
     try {
       await sendEmail({
         to: reviewInvite.solicitor_email,

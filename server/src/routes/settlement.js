@@ -1,8 +1,10 @@
 import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
+import { checkIds } from '../middleware/ids.js'
 
 const router = Router()
+checkIds(router, 'offerId', 'milestoneId')
 
 // GET /api/settlement/:offerId — get milestones for an accepted offer
 router.get('/:offerId', requireAuth, async (req, res) => {

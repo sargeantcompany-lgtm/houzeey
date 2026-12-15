@@ -2,14 +2,16 @@ import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
 import { upload } from '../middleware/upload.js'
-import { saveImage, imageUrl } from '../services/imageStorage.js'
+import { checkIds } from '../middleware/ids.js'
+import { updateProfile } from '../accounts.js'
+import { saveImage } from '../services/imageStorage.js'
 
 const router = Router()
 
 // GET /api/users/me/stats — dashboard stats
 router.get('/me/stats', requireAuth, async (req, res) => {
   try {
-    const [listings, views, enquiries, payments] = await Promise.all([
+    const [listings, views, enquiries] = await Promise.all([
       pool.query("SELECT COUNT(*) FROM listings WHERE user_id = $1 AND status = 'active' AND type = 'sale'", [req.user.id]),
       pool.query('SELECT COALESCE(SUM(views), 0) FROM listings WHERE user_id = $1', [req.user.id]),
       pool.query(`
@@ -18,24 +20,30 @@ router.get('/me/stats', requireAuth, async (req, res) => {
         JOIN listings l ON c.listing_id = l.id
         WHERE l.user_id = $1
       `, [req.user.id]),
-      pool.query(`
-        SELECT COALESCE(SUM(amount), 0) FROM payments
-        WHERE user_id = $1 AND status = 'paid'
-        AND DATE_TRUNC('month', paid_at) = DATE_TRUNC('month', NOW())
-      `, [req.user.id]),
     ])
 
     res.json({
       active_listings: parseInt(listings.rows[0].count),
       total_views: parseInt(views.rows[0].coalesce),
       enquiries: parseInt(enquiries.rows[0].count),
-      monthly_payments: parseFloat(payments.rows[0].coalesce),
     })
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Failed to fetch stats' })
   }
 })
+
+// GET /api/users/me — own profile
+router.get('/me', requireAuth, async (req, res) => {
+  try {
+    res.json((await updateProfile(req.user.id, {})).user)
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Failed to fetch user' })
+  }
+})
+
+checkIds(router, 'id')
 
 // GET /api/users/:id — public profile
 router.get('/:id', async (req, res) => {
@@ -52,27 +60,18 @@ router.get('/:id', async (req, res) => {
   }
 })
 
-// PUT /api/users/me — update own profile
+// PUT /api/users/me — update own profile, with an optional new avatar
 router.put('/me', requireAuth, upload.single('avatar'), async (req, res) => {
-  const { name, role } = req.body
-
   try {
-    let avatarUrl = undefined
-    if (req.file) {
-      const imageId = await saveImage(pool, { buffer: req.file.buffer, mimetype: req.file.mimetype })
-      avatarUrl = imageUrl(req, imageId)
+    const fields = { name: req.body.name, phone: req.body.phone, bio: req.body.bio }
+    let result = await updateProfile(req.user.id, fields)
+    if (!result.error && req.file) {
+      const avatarUrl = await saveImage(pool, req, { buffer: req.file.buffer, mimetype: req.file.mimetype })
+      result = await updateProfile(req.user.id, {}, avatarUrl)
     }
-
-    const result = await pool.query(`
-      UPDATE users SET
-        name = COALESCE($1, name),
-        role = COALESCE($2, role),
-        avatar_url = COALESCE($3, avatar_url)
-      WHERE id = $4
-      RETURNING id, name, email, role, verified, avatar_url, created_at
-    `, [name || null, role || null, avatarUrl || null, req.user.id])
-
-    res.json(result.rows[0])
+    const { user, error, field } = result
+    if (error) return res.status(400).json({ error, errors: [{ field, message: error }] })
+    res.json(user)
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Failed to update profile' })

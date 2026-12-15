@@ -8,7 +8,6 @@ import pool from './db.js'
 import authRoutes from './routes/auth.js'
 import listingRoutes from './routes/listings.js'
 import messageRoutes from './routes/messages.js'
-import paymentRoutes from './routes/payments.js'
 import userRoutes from './routes/users.js'
 import savedRoutes from './routes/saved.js'
 import reviewRoutes from './routes/reviews.js'
@@ -16,7 +15,6 @@ import identityRoutes from './routes/identity.js'
 import inspectionRoutes from './routes/inspections.js'
 import offerRoutes from './routes/offers.js'
 import settlementRoutes from './routes/settlement.js'
-import applicationRoutes from './routes/applications.js'
 import adminRoutes from './routes/admin.js'
 import marketingRoutes from './routes/marketing.js'
 import notificationRoutes from './routes/notifications.js'
@@ -25,9 +23,10 @@ import solicitorReviewRoutes from './routes/solicitorReviews.js'
 import videoRoutes from './routes/videos.js'
 import socialRoutes from './routes/social.js'
 import { checkEmailConnection } from './email.js'
+import { checkIds } from './middleware/ids.js'
 import { runMigrations } from './migrations.js'
 import { createDownloadUrl } from './services/videoStorage.js'
-import { isValidImageSignature } from './services/imageStorage.js'
+import { isValidDocumentSignature } from './services/imageStorage.js'
 
 dotenv.config()
 
@@ -457,7 +456,6 @@ app.use('/uploads', express.static(uploadDir))
 app.use('/api/auth', authLimiter, authRoutes)
 app.use('/api/listings', listingRoutes)
 app.use('/api/conversations', messageRoutes)
-app.use('/api/payments', paymentRoutes)
 app.use('/api/users', userRoutes)
 app.use('/api/saved', savedRoutes)
 app.use('/api/reviews', reviewRoutes)
@@ -465,7 +463,6 @@ app.use('/api/identity', identityRoutes)
 app.use('/api/inspections', inspectionRoutes)
 app.use('/api/offers', offerRoutes)
 app.use('/api/settlement', settlementRoutes)
-app.use('/api/applications', applicationRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/marketing', marketingRoutes)
 app.use('/api/notifications', notificationRoutes)
@@ -474,36 +471,59 @@ app.use('/api/solicitor-reviews', solicitorReviewRoutes)
 app.use('/api/videos', videoRoutes)
 app.use('/api/social', socialRoutes)
 
-// Serve images from DB
+checkIds(app, 'id')
+
+// Listing photos and avatars
 app.get('/api/images/:id', async (req, res) => {
   try {
     const result = await pool.query('SELECT data, mimetype, storage_key, is_private FROM listing_images WHERE id = $1', [req.params.id])
     if (result.rows.length === 0) return res.status(404).end()
     const { data, mimetype, storage_key: storageKey, is_private: isPrivate } = result.rows[0]
-    // ID and application documents need a short-lived signed link issued by an authorised endpoint.
-    if (isPrivate && !isValidImageSignature(req.params.id, req.query.expires, req.query.sig)) {
-      return res.status(404).end()
-    }
+    if (isPrivate) return res.status(404).end()
     if (storageKey) {
       // Bucket-stored image: redirect to a short-lived signed URL so bytes never pass through the API.
-      const signedUrl = await createDownloadUrl(storageKey, mimetype, isPrivate ? 5 * 60 : 60 * 60)
-      res.setHeader('Cache-Control', isPrivate ? 'private, no-store' : 'private, max-age=3000')
+      const signedUrl = await createDownloadUrl(storageKey, mimetype)
+      res.setHeader('Cache-Control', 'private, max-age=3000')
       return res.redirect(302, signedUrl)
     }
     if (!data) return res.status(404).end()
     res.setHeader('Content-Type', mimetype || 'image/jpeg')
-    res.setHeader('Cache-Control', isPrivate ? 'private, no-store' : 'public, max-age=31536000')
+    res.setHeader('Cache-Control', 'public, max-age=31536000')
     res.send(Buffer.from(data, 'base64'))
   } catch {
     res.status(500).end()
   }
 })
 
+// Identity documents. Only the admin panel is given these links, and they expire after 15 minutes.
+app.get('/api/documents/:id', async (req, res) => {
+  try {
+    if (!isValidDocumentSignature(req.params.id, req.query.expires, req.query.sig)) {
+      return res.status(404).json({ error: 'This document link is not valid or has expired. Reload the admin page.' })
+    }
+    const result = await pool.query('SELECT data, mimetype, storage_key FROM private_documents WHERE id = $1', [req.params.id])
+    if (!result.rowCount) return res.status(404).json({ error: 'Document not found' })
+    const { data, mimetype, storage_key: storageKey } = result.rows[0]
+    res.setHeader('Cache-Control', 'private, no-store')
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    if (storageKey) return res.redirect(302, await createDownloadUrl(storageKey, mimetype, 5 * 60))
+    res.setHeader('Content-Type', mimetype)
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.send(Buffer.from(data, 'base64'))
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Could not open the document' })
+  }
+})
+
 app.get('/health', (_, res) => res.json({ status: 'ok', service: 'houzeey-api' }))
 app.use((_, res) => res.status(404).json({ error: 'Not found' }))
 app.use((err, _, res, __) => {
-  console.error(err)
-  res.status(err.status || 500).json({ error: err.message || 'Internal server error' })
+  // Upload limits (file too big, too many files) are the sender's to fix, not a server fault.
+  const status = err.name === 'MulterError' ? 400 : err.status || 500
+  if (status >= 500) console.error(err)
+  const message = err.code === 'LIMIT_FILE_SIZE' ? 'Each file must be smaller than 20 MB.' : err.message
+  res.status(status).json({ error: status >= 500 ? 'Something went wrong. Please try again.' : message })
 })
 
 // After a deploy or restart the database can take a while to become reachable.

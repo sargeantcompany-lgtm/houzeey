@@ -1,8 +1,14 @@
 import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
+import { checkIds, isUuid } from '../middleware/ids.js'
+import { sendAlertEmail } from '../email.js'
+import { notifyAndEmail } from '../notify.js'
 
 const router = Router()
+checkIds(router, 'id')
+
+const TICKET_TYPES = new Set(['general', 'listing', 'account', 'dispute', 'abuse', 'verification', 'other'])
 
 // GET /api/support — my tickets
 router.get('/', requireAuth, async (req, res) => {
@@ -24,6 +30,9 @@ router.post('/', requireAuth, async (req, res) => {
   if (!subject || !description) {
     return res.status(400).json({ error: 'subject and description are required' })
   }
+  if (String(subject).length > 255) return res.status(400).json({ error: 'Keep the subject under 255 characters.' })
+  if (type && !TICKET_TYPES.has(type)) return res.status(400).json({ error: 'Choose a ticket type from the list.' })
+  if (related_id && !isUuid(related_id)) return res.status(400).json({ error: 'That id is not valid.' })
 
   try {
     const result = await pool.query(`
@@ -33,6 +42,16 @@ router.post('/', requireAuth, async (req, res) => {
     `, [req.user.id, type || 'general', subject, description, related_id || null])
 
     res.status(201).json(result.rows[0])
+
+    // Let the Houzeey inbox know. Failures are logged; the ticket is already saved.
+    sendAlertEmail({
+      to: process.env.SUPPORT_EMAIL || 'hello@houzeey.com',
+      subject: `New support ticket: ${subject}`,
+      heading: 'New support ticket',
+      lines: [`From: ${req.user.name} (${req.user.email})`, `Subject: ${subject}`, String(description)],
+      buttonText: 'Open the admin panel',
+      path: '/admin',
+    }).catch(err => console.error('Support ticket email failed:', err.message))
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Failed to create ticket' })
@@ -69,7 +88,18 @@ router.put('/:id', requireAuth, async (req, res) => {
       'UPDATE support_tickets SET status = COALESCE($1, status), admin_response = COALESCE($2, admin_response), updated_at = NOW() WHERE id = $3 RETURNING *',
       [status || null, admin_response || null, req.params.id]
     )
-    res.json(result.rows[0])
+    const ticket = result.rows[0]
+    if (!ticket) return res.status(404).json({ error: 'Ticket not found' })
+    res.json(ticket)
+    if (admin_response && ticket.user_id) {
+      notifyAndEmail(ticket.user_id, {
+        type: 'support',
+        title: 'We replied to your support ticket',
+        body: `${ticket.subject}\n\n${admin_response}`,
+        link: '/support',
+        buttonText: 'View your ticket',
+      })
+    }
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Failed to update ticket' })

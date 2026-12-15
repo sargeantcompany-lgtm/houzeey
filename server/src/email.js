@@ -61,18 +61,27 @@ export async function sendEmail({ to, subject, html, text }) {
   })
 }
 
-export async function sendNotificationEmail(user, title, body, link) {
-  if (!user?.email) return
+export function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+}
+
+// CLIENT_URL may list several origins; the first is the public website.
+export function siteUrl() {
+  return String(process.env.CLIENT_URL || 'http://localhost:5173').split(',')[0].trim().replace(/\/$/, '')
+}
+
+// A short branded email with one button. All text is escaped here.
+export async function sendAlertEmail({ to, subject, heading, lines, buttonText, path, footer }) {
+  const url = `${siteUrl()}${path}`
   await sendEmail({
-    to: user.email,
-    subject: `Houzeey: ${title}`,
-    html: `
-      <div style="font-family: Inter, sans-serif; max-width: 500px; margin: 0 auto;">
-        <h2 style="color: #1a5c28;">${title}</h2>
-        <p>${body}</p>
-        ${link ? `<a href="${process.env.CLIENT_URL || 'http://localhost:5173'}${link}" style="display:inline-block;padding:12px 24px;background:#3bb54a;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;margin:16px 0;">View Details</a>` : ''}
-        <p style="color:#9ca3af;font-size:0.85rem;margin-top:24px;">You're receiving this because you have an account at Houzeey. <a href="${process.env.CLIENT_URL || 'http://localhost:5173'}/profile" style="color:#3bb54a;">Manage notifications</a></p>
-      </div>
-    `,
+    to,
+    subject: subject.replace(/[\r\n]+/g, ' '),
+    text: `${heading}\n\n${lines.join('\n\n')}\n\n${buttonText}: ${url}\n${footer ? `\n${footer}\n` : ''}`,
+    html: `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;color:#173b49">
+      <h2 style="color:#1b6570;margin:0 0 12px">${escapeHtml(heading)}</h2>
+      ${lines.map(line => `<p style="margin:0 0 12px;white-space:pre-wrap">${escapeHtml(line)}</p>`).join('')}
+      <p style="margin:20px 0"><a href="${escapeHtml(url)}" style="display:inline-block;background:#1b6570;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:700">${escapeHtml(buttonText)}</a></p>
+      ${footer ? `<p style="color:#6b7b82;font-size:13px">${escapeHtml(footer)}</p>` : ''}
+    </div>`,
   })
 }

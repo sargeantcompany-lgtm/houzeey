@@ -1,11 +1,26 @@
 import { Router } from 'express'
 import pool from '../db.js'
 import { sendEmail } from '../email.js'
-import { notify } from '../notify.js'
+import { notify, notifyAndEmail } from '../notify.js'
 import { requireAuth } from '../middleware/auth.js'
+import { checkIds, isUuid } from '../middleware/ids.js'
 import PDFDocument from 'pdfkit'
 
 const router = Router()
+checkIds(router, 'listingId', 'id')
+
+const dollars = n => '$' + Math.round(Number(n) || 0).toLocaleString('en-AU')
+
+// Tells the other party about a change to an offer (bell and email). Never blocks the reply.
+async function alertOffer(recipientId, offer, title, body) {
+  try {
+    const listing = (await pool.query('SELECT title, address, suburb FROM listings WHERE id = $1', [offer.listing_id])).rows[0]
+    const home = listing ? `${listing.address}, ${listing.suburb}` : 'your property'
+    await notifyAndEmail(recipientId, { type: 'offer', title, body: body(home), link: '/offers', buttonText: 'View the offer' })
+  } catch (err) {
+    console.error('Offer alert failed:', err.message)
+  }
+}
 
 // GET /api/offers/listing/:listingId — all offers on a listing (seller only)
 router.get('/listing/:listingId', requireAuth, async (req, res) => {
@@ -132,6 +147,8 @@ router.post('/', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'listing_id and a positive offer_price are required' })
   }
 
+  if (!isUuid(listing_id)) return res.status(400).json({ error: 'That id is not valid.' })
+
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
@@ -175,6 +192,8 @@ router.post('/', requireAuth, async (req, res) => {
 
     await client.query('COMMIT')
     res.status(201).json(offer.rows[0])
+    alertOffer(sellerId, offer.rows[0], 'You have a new offer',
+      home => `${req.user.name} offered ${dollars(offer_price)} for ${home}. You can accept, decline or counter.`)
   } catch (err) {
     await client.query('ROLLBACK')
     console.error(err)
@@ -241,6 +260,8 @@ router.post('/:id/counter', requireAuth, async (req, res) => {
     await client.query('COMMIT')
     const updated = await pool.query('SELECT * FROM offers WHERE id = $1', [req.params.id])
     res.json(updated.rows[0])
+    alertOffer(offer.buyer_id === req.user.id ? offer.seller_id : offer.buyer_id, offer, 'You have a counter-offer',
+      home => `${req.user.name} countered at ${dollars(updated.rows[0].offer_price)} for ${home}.`)
   } catch (err) {
     await client.query('ROLLBACK')
     console.error(err)
@@ -329,6 +350,8 @@ router.post('/:id/accept', requireAuth, async (req, res) => {
     await client.query('COMMIT')
     const updated = await pool.query('SELECT * FROM offers WHERE id = $1', [req.params.id])
     res.json(updated.rows[0])
+    alertOffer(offer.buyer_id === req.user.id ? offer.seller_id : offer.buyer_id, offer, 'Your offer was accepted',
+      home => `${req.user.name} accepted ${dollars(offer.offer_price)} for ${home}. Next, add your solicitor or conveyancer. Nothing is binding until contracts are signed and exchanged.`)
   } catch (err) {
     await client.query('ROLLBACK')
     console.error(err)
@@ -357,6 +380,8 @@ router.post('/:id/reject', requireAuth, async (req, res) => {
     `, [offer.id, req.user.id, offer.offer_price])
 
     res.json({ success: true })
+    alertOffer(offer.buyer_id, offer, 'Your offer was declined',
+      home => `${req.user.name} declined the offer of ${dollars(offer.offer_price)} for ${home}.`)
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Failed to reject offer' })
@@ -382,6 +407,8 @@ router.post('/:id/withdraw', requireAuth, async (req, res) => {
     `, [offer.id, req.user.id, offer.offer_price])
 
     res.json({ success: true })
+    alertOffer(offer.seller_id, offer, 'An offer was withdrawn',
+      home => `${req.user.name} withdrew their offer of ${dollars(offer.offer_price)} for ${home}.`)
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Failed to withdraw offer' })

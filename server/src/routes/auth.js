@@ -1,26 +1,19 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
-import jwt from 'jsonwebtoken'
 import crypto from 'crypto'
 import { body, validationResult } from 'express-validator'
 import pool from '../db.js'
-import { requireAuth } from '../middleware/auth.js'
-import { isEmailConfigured, sendEmail } from '../email.js'
+import { createSession, endAllSessions, endSession, requireAuth } from '../middleware/auth.js'
+import { cleanEmail, findUserByEmail, NAME_MAX, updateProfile } from '../accounts.js'
+import { sendAlertEmail } from '../email.js'
 
 const router = Router()
 
-function makeToken(user) {
-  return jwt.sign(
-    { id: user.id, email: user.email, name: user.name, role: user.role, is_admin: user.is_admin },
-    process.env.JWT_SECRET,
-    { expiresIn: '30d' }
-  )
-}
-
 // POST /api/auth/register
 router.post('/register', [
-  body('name').trim().notEmpty().withMessage('Name is required'),
-  body('email').isEmail().normalizeEmail().withMessage('Valid email required'),
+  body('name').trim().notEmpty().withMessage('Name is required')
+    .isLength({ max: NAME_MAX }).withMessage(`Keep your name under ${NAME_MAX} characters`),
+  body('email').customSanitizer(cleanEmail).isEmail().withMessage('Valid email required'),
   body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
   body('role').isIn(['buyer', 'seller']).withMessage('Invalid role'),
 ], async (req, res) => {
@@ -46,7 +39,7 @@ router.post('/register', [
     )
 
     const user = result.rows[0]
-    res.status(201).json({ token: makeToken(user), user })
+    res.status(201).json({ token: await createSession(user), user })
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Registration failed' })
@@ -55,7 +48,7 @@ router.post('/register', [
 
 // POST /api/auth/login
 router.post('/login', [
-  body('email').isEmail().normalizeEmail(),
+  body('email').customSanitizer(cleanEmail).isEmail(),
   body('password').notEmpty(),
 ], async (req, res) => {
   const errors = validationResult(req)
@@ -66,26 +59,30 @@ router.post('/login', [
   const { email, password } = req.body
 
   try {
-    const result = await pool.query(
-      'SELECT id, name, email, role, password_hash, verified, avatar_url, is_admin, phone, bio, trust_score FROM users WHERE email = $1',
-      [email]
-    )
+    const user = await findUserByEmail(email, 'id, name, email, role, password_hash, verified, avatar_url, is_admin, phone, bio, trust_score')
+    if (!user) return res.status(401).json({ error: 'Invalid email or password' })
 
-    if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'Invalid email or password' })
-    }
-
-    const user = result.rows[0]
     const valid = await bcrypt.compare(password, user.password_hash)
     if (!valid) {
       return res.status(401).json({ error: 'Invalid email or password' })
     }
 
     const { password_hash, ...safeUser } = user
-    res.json({ token: makeToken(safeUser), user: safeUser })
+    res.json({ token: await createSession(safeUser), user: safeUser })
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Login failed' })
+  }
+})
+
+// POST /api/auth/logout — ends this sign-in on the server, so the token stops working
+router.post('/logout', requireAuth, async (req, res) => {
+  try {
+    await endSession(req.user.session_id)
+    res.json({ success: true })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Could not sign out' })
   }
 })
 
@@ -106,17 +103,12 @@ router.get('/me', requireAuth, async (req, res) => {
 
 // PUT /api/auth/me — update own profile
 router.put('/me', requireAuth, async (req, res) => {
-  const { name, phone, bio } = req.body
   try {
-    const result = await pool.query(`
-      UPDATE users SET
-        name = COALESCE($1, name),
-        phone = COALESCE($2, phone),
-        bio = COALESCE($3, bio)
-      WHERE id = $4
-      RETURNING id, name, email, role, verified, avatar_url, is_admin, phone, bio, trust_score, created_at
-    `, [name || null, phone || null, bio || null, req.user.id])
-    res.json(result.rows[0])
+    const { user, error, field } = await updateProfile(req.user.id, {
+      name: req.body.name, phone: req.body.phone, bio: req.body.bio,
+    })
+    if (error) return res.status(400).json({ error, errors: [{ field, message: error }] })
+    res.json(user)
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Failed to update profile' })
@@ -139,6 +131,7 @@ router.post('/change-password', requireAuth, async (req, res) => {
 
     const hash = await bcrypt.hash(new_password, 12)
     await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, req.user.id])
+    await endAllSessions(req.user.id, req.user.session_id)
     res.json({ success: true })
   } catch (err) {
     console.error(err)
@@ -147,53 +140,35 @@ router.post('/change-password', requireAuth, async (req, res) => {
 })
 
 // POST /api/auth/forgot-password
+// Always gives the same answer, straight away, so it can't be used to find out who has an account.
 router.post('/forgot-password', async (req, res) => {
-  const { email } = req.body
+  const email = cleanEmail(req.body.email)
   if (!email) return res.status(400).json({ error: 'Email is required' })
-  if (!isEmailConfigured()) {
-    return res.status(503).json({ error: 'Password reset email is not configured.' })
-  }
+  res.json({ success: true, message: "If that account exists, we've sent a link." })
 
   try {
-    const result = await pool.query('SELECT id, name, email FROM users WHERE email = $1', [email.toLowerCase().trim()])
-    // Always return success to prevent email enumeration
-    if (result.rows.length === 0) {
-      return res.json({ success: true, message: 'If that email exists, a reset link has been sent.' })
-    }
-
-    const user = result.rows[0]
+    const user = await findUserByEmail(email, 'id, name, email')
+    if (!user) return
     const token = crypto.randomBytes(32).toString('hex')
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000) // 1 hour
 
     // Invalidate old tokens
     await pool.query('UPDATE password_reset_tokens SET used = TRUE WHERE user_id = $1', [user.id])
-
     await pool.query(
       'INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES ($1, $2, $3)',
       [user.id, token, expiresAt]
     )
-
-    const resetUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/reset-password?token=${token}`
-
-    await sendEmail({
+    await sendAlertEmail({
       to: user.email,
       subject: 'Reset your Houzeey password',
-      html: `
-        <div style="font-family: Inter, sans-serif; max-width: 500px; margin: 0 auto;">
-          <h2 style="color: #1a5c28;">Reset your password</h2>
-          <p>Hi ${user.name},</p>
-          <p>You requested a password reset. Click the button below to set a new password. This link expires in 1 hour.</p>
-          <a href="${resetUrl}" style="display:inline-block;padding:12px 24px;background:#3bb54a;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;margin:16px 0;">Reset Password</a>
-          <p style="color:#9ca3af;font-size:0.85rem;">If you didn't request this, you can ignore this email. Your password won't change.</p>
-          <p style="color:#9ca3af;font-size:0.85rem;">Or copy this link: ${resetUrl}</p>
-        </div>
-      `,
+      heading: 'Reset your password',
+      lines: [`Hi ${user.name},`, 'You asked to reset your password. Use the button below to set a new one. The link works for 1 hour.'],
+      buttonText: 'Reset password',
+      path: `/reset-password?token=${token}`,
+      footer: "If you didn't ask for this, you can ignore this email. Your password won't change.",
     })
-
-    res.json({ success: true, message: 'If that email exists, a reset link has been sent.' })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ error: 'Failed to send reset email' })
+    console.error('Password reset email failed:', err.message)
   }
 })
 
@@ -217,6 +192,7 @@ router.post('/reset-password', async (req, res) => {
     const hash = await bcrypt.hash(password, 12)
 
     await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, resetToken.user_id])
+    await endAllSessions(resetToken.user_id)
     await pool.query('UPDATE password_reset_tokens SET used = TRUE WHERE id = $1', [resetToken.id])
 
     res.json({ success: true, message: 'Password updated successfully.' })

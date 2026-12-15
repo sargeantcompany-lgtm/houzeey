@@ -2,10 +2,12 @@ import { Router } from 'express'
 import { randomUUID } from 'node:crypto'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
+import { checkIds } from '../middleware/ids.js'
 import { createPlaybackUrls, createUploadUrl, inspectBucketObject } from '../services/videoStorage.js'
 import { getVideoQueue } from '../services/videoQueue.js'
 
 const router = Router()
+checkIds(router, 'listingId', 'videoId')
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_VIDEO_UPLOAD_BYTES || 536870912)
 if (!Number.isSafeInteger(MAX_UPLOAD_BYTES) || MAX_UPLOAD_BYTES < 1) {
   throw new Error('MAX_VIDEO_UPLOAD_BYTES must be a positive whole number')

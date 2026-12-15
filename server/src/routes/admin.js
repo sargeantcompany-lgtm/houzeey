@@ -1,9 +1,11 @@
 import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
-import { signDocumentFields } from '../services/imageStorage.js'
+import { checkIds } from '../middleware/ids.js'
+import { signedDocumentUrl } from '../services/imageStorage.js'
 
 const router = Router()
+checkIds(router, 'id')
 
 // Middleware: must be admin
 function requireAdmin(req, res, next) {
@@ -14,11 +16,10 @@ function requireAdmin(req, res, next) {
 // GET /api/admin/stats — platform overview
 router.get('/stats', requireAuth, requireAdmin, async (req, res) => {
   try {
-    const [users, listings, offers, applications, reviews, contacts] = await Promise.all([
+    const [users, listings, offers, reviews, contacts] = await Promise.all([
       pool.query('SELECT COUNT(*) FROM users'),
       pool.query("SELECT COUNT(*) FROM listings l JOIN users u ON u.id = l.user_id WHERE l.status = 'active' AND l.type = 'sale' AND u.role <> 'buyer_agent' AND u.verified = TRUE"),
       pool.query('SELECT COUNT(*) FROM offers'),
-      pool.query('SELECT COUNT(*) FROM rental_applications'),
       pool.query('SELECT COUNT(*) FROM reviews'),
       pool.query('SELECT COUNT(*) FROM contacts'),
     ])
@@ -40,7 +41,6 @@ router.get('/stats', requireAuth, requireAdmin, async (req, res) => {
       total_users: parseInt(users.rows[0].count),
       active_listings: parseInt(listings.rows[0].count),
       total_offers: parseInt(offers.rows[0].count),
-      total_applications: parseInt(applications.rows[0].count),
       total_reviews: parseInt(reviews.rows[0].count),
       total_contacts: parseInt(contacts.rows[0].count),
       pending_verifications: parseInt(pendingVerifications.rows[0].count),
@@ -205,7 +205,11 @@ router.get('/verifications', requireAuth, requireAdmin, async (req, res) => {
       WHERE iv.status = 'pending'
       ORDER BY iv.created_at ASC
     `)
-    res.json(result.rows.map(row => signDocumentFields(row, ['document_url', 'selfie_url'])))
+    res.json(result.rows.map(({ document_id, selfie_id, ...row }) => ({
+      ...row,
+      document_url: signedDocumentUrl(req, document_id),
+      selfie_url: signedDocumentUrl(req, selfie_id),
+    })))
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Failed to fetch verifications' })
@@ -225,7 +229,10 @@ router.put('/verifications/:id', requireAuth, requireAdmin, async (req, res) => 
     await client.query('BEGIN')
 
     const verif = await client.query('SELECT * FROM identity_verifications WHERE id = $1', [req.params.id])
-    if (verif.rows.length === 0) return res.status(404).json({ error: 'Verification not found' })
+    if (verif.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return res.status(404).json({ error: 'Verification not found' })
+    }
 
     await client.query(`
       UPDATE identity_verifications SET
