@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api'
+import Logo from '../components/Logo'
 import './SolicitorReview.css'
 
 function formatPrice(review) {
@@ -63,7 +64,7 @@ export default function SolicitorReview() {
   return (
     <main className="solicitor-review-page">
       <div className="solicitor-review-wrap">
-        <div className="solicitor-review-brand"><span className="solicitor-mark">H</span><span>Houzeey <small>Private property marketplace</small></span></div>
+        <div className="solicitor-review-brand"><Logo /><small>Private property marketplace</small></div>
         {result ? (
           <section className="solicitor-review-card solicitor-review-result">
             <span className="solicitor-review-success">✓</span>

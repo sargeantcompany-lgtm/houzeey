@@ -69,8 +69,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* header */
 .site-header { position: sticky; top: 0; z-index: 40; background: rgba(255,255,255,.92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); }
 .header-inner { max-width: calc(var(--container) + var(--pad) * 2); margin: 0 auto; padding: 0 var(--pad); height: var(--header-h); display: flex; align-items: center; gap: 24px; }
-.logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #1d1d1d; flex: none; }
-.logo-word { font-size: 23px; font-weight: 800; letter-spacing: .02em; line-height: 1; }
+.logo { --logo-height: 42px; display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #1d1d1d; flex: none; }
 .logo-light { color: #fff; }
 .main-nav { display: flex; gap: 4px; flex: 1; }
 .main-nav a { padding: 7px 13px; border-radius: var(--radius-sm); text-decoration: none; font-weight: 500; font-size: 14.4px; color: var(--muted); white-space: nowrap; }
@@ -365,8 +364,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   :root { --pad: 16px; --header-h: 60px; }
   h1 { font-size: 26px; }
   h2 { font-size: 21px; }
-  .logo-word { font-size: 19px; }
-  .logo-mark { width: 32px; height: 29px; }
+  .logo { --logo-height: 34px; }
   .auth-area .btn-ghost, .hello { display: none; }
   .auth-area .btn { min-height: 40px; padding: 8px 14px; }
   .auth-area [data-signout] { display: none; }
@@ -414,7 +412,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .modal-card { padding: 24px 20px; }
 }
 
-.logo-light .logo-word { color: #fff; }
 .hero-bg::after { opacity: .5; }
 .search-note { flex-basis: 100%; }
 .sell-cta h2 em { color: var(--brand); font-weight: 400; }

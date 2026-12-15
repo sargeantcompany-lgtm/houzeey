@@ -19,15 +19,13 @@
 }
 
 .auth-logo {
+  --logo-height: 56px;
   display: block;
+  width: fit-content;
+  max-width: 100%;
+  color: #1d1d1d;
   text-decoration: none;
   margin-bottom: 28px;
-}
-
-.auth-logo-img {
-  height: 40px;
-  width: auto;
-  object-fit: contain;
 }
 
 .auth-card h1 {
@@ -155,13 +153,6 @@
 
 .auth-switch a:hover {
   color: var(--green-dark);
-}
-
-.auth-brand {
-  font-size: 1.5rem;
-  font-weight: 900;
-  color: var(--green-dark);
-  margin-left: 6px;
 }
 
 .auth-btn {

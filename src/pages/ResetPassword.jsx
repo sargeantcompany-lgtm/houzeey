@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { api } from '../api'
+import Logo from '../components/Logo'
 import './Auth.css'
 
 export default function ResetPassword() {
@@ -44,10 +45,9 @@ export default function ResetPassword() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-logo">
-          <span style={{ fontSize: '2rem' }}>🏠</span>
-          <span className="auth-brand">houzeey</span>
-        </div>
+        <Link to="/" className="auth-logo" aria-label="Houzeey home">
+          <Logo />
+        </Link>
 
         {done ? (
           <div className="auth-success-state">

@@ -1,19 +1,16 @@
 import { Image } from 'expo-image';
-import { StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/lib/theme';
+const RATIO = 1547 / 391;
 
-// The Houzeey house mark plus the wordmark.
-export function Logo({ size = 28 }: { size?: number }) {
+// The full Houzeey logo (house and word), same artwork as the website.
+export function Logo({ size = 32 }: { size?: number }) {
   return (
-    <View style={styles.row} accessibilityRole="header" accessibilityLabel="Houzeey">
-      <Image source={require('@/assets/images/logo-mark.png')} style={{ width: size, height: size }} />
-      <Text style={[styles.word, { fontSize: size * 0.72 }]}>HOUZEEY</Text>
-    </View>
+    <Image
+      source={require('@/assets/images/logo.png')}
+      style={{ width: size * RATIO, height: size }}
+      contentFit="contain"
+      accessibilityRole="header"
+      accessibilityLabel="Houzeey"
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  word: { fontWeight: '800', color: colors.ink, letterSpacing: 1.2 },
-});

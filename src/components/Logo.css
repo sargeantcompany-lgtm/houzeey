@@ -1,0 +1,7 @@
+.houzeey-logo {
+  display: block;
+  height: var(--logo-height, 40px);
+  width: auto;
+  max-width: 100%;
+  flex: none;
+}

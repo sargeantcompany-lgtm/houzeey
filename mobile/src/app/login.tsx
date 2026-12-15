@@ -32,7 +32,7 @@ export default function LoginScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
         <View style={styles.head}>
-          <Logo size={36} />
+          <Logo size={52} />
           <Text style={styles.title}>Welcome back</Text>
           <Text style={styles.sub}>Log in to save homes, like posts and message owners.</Text>
         </View>

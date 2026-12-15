@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import logo from '../assets/logo.jpg'
+import Logo from '../components/Logo'
 import { register } from '../auth'
 import './Auth.css'
 
@@ -38,8 +38,8 @@ export default function Register() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <Link to="/" className="auth-logo">
-          <img src={logo} alt="Houzeey" className="auth-logo-img" />
+        <Link to="/" className="auth-logo" aria-label="Houzeey home">
+          <Logo />
         </Link>
         <h1>Create your account</h1>
         <p className="auth-sub">Buy or sell property directly with private owners.</p>

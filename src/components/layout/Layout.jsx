@@ -2,13 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { getSession, logout } from '../../auth'
 import { api } from '../../api'
+import Logo from '../Logo'
 import { Icon, loadSaved, resetSaved, useSaved } from '../../craft/ui'
-
-function LogoMark() {
-  return (
-    <svg className="logo-mark" width="40" height="36" viewBox="0 0 64 58" aria-hidden="true"><path d="M7 29 31 6l24 23" fill="none" stroke="#16b35d" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" /><path d="M42 3h6v14l-6-6z" fill="#fda734" /><rect x="26" y="24" width="11" height="10" rx="2.5" fill="#29cbef" /><path d="M14 36v15h34V36" fill="none" stroke="#e31a47" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-  )
-}
 
 const PAGE_NAMES = { '/': 'home', '/tours': 'tours', '/buy': 'search', '/sell': 'sell', '/offers': 'offers', '/my-listings': 'mine', '/saved': 'saved', '/guides': 'guides' }
 
@@ -72,7 +67,7 @@ export default function Layout() {
           <button className="icon-btn menu-btn" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="mobileNav" onClick={() => setMenuFor(menuOpen ? null : pathname)}>
             <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           </button>
-          <Link className="logo" to="/" aria-label="Houzeey home"><LogoMark /><span className="logo-word">HOUZEEY</span></Link>
+          <Link className="logo" to="/" aria-label="Houzeey home"><Logo /></Link>
           <nav className="main-nav" aria-label="Main">
             <NavLink to="/" end className={navCls} aria-current={current('/')}>Feed</NavLink>
             <NavLink to="/tours" className={navCls} aria-current={current('/tours')}>Tours</NavLink>
@@ -135,7 +130,7 @@ export default function Layout() {
       <footer className="site-footer">
         <div className="container footer-grid">
           <div className="footer-brand">
-            <Link className="logo logo-light" to="/"><LogoMark /><span className="logo-word">HOUZEEY</span></Link>
+            <Link className="logo logo-light" to="/"><Logo /></Link>
             <p>Australia&apos;s private property marketplace. Homes sold by the people who own them: no agency listings, no commission.</p>
           </div>
           <div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import logo from '../assets/logo.jpg'
+import Logo from '../components/Logo'
 import { login } from '../auth'
 import './Auth.css'
 
@@ -34,8 +34,8 @@ export default function Login() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <Link to="/" className="auth-logo">
-          <img src={logo} alt="Houzeey" className="auth-logo-img" />
+        <Link to="/" className="auth-logo" aria-label="Houzeey home">
+          <Logo />
         </Link>
         <h1>Welcome back</h1>
         {loginRequired
