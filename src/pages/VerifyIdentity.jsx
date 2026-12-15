@@ -25,7 +25,7 @@ export default function VerifyIdentity() {
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
-    if (!documentFile) return setError('Please upload your ID document photo')
+    if (!documentFile) return setError('Add a photo or PDF of your ID document.')
 
     const formData = new FormData()
     formData.append('document_type', form.document_type)
@@ -80,21 +80,22 @@ export default function VerifyIdentity() {
               <h2>Submit Documents</h2>
 
               <div className="form-group">
-                <label>Document Type</label>
-                <select value={form.document_type} onChange={e => setForm(f => ({ ...f, document_type: e.target.value }))}>
+                <label htmlFor="document_type">Document type</label>
+                <select id="document_type" value={form.document_type} onChange={e => setForm(f => ({ ...f, document_type: e.target.value }))}>
                   <option value="passport">Passport</option>
                   <option value="drivers_licence">Driver's Licence</option>
-                  <option value="national_id">National ID Card</option>
-                  <option value="medicare">Medicare Card</option>
+                  <option value="proof_of_age">Proof of Age / Photo card</option>
                 </select>
               </div>
 
               <div className="form-group">
-                <label>Photo of ID Document *</label>
-                <p className="field-hint">Take a clear photo of your document — all four corners visible, no blur.</p>
+                <label htmlFor="document">Photo or PDF of your ID document (required)</label>
+                <p className="field-hint" id="document-hint">All four corners visible, no blur. JPEG, PNG, WebP or PDF.</p>
                 <input
                   type="file"
-                  accept="image/*"
+                  id="document"
+                  aria-describedby="document-hint"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
                   onChange={e => setDocumentFile(e.target.files[0])}
                   required
                 />
@@ -102,17 +103,19 @@ export default function VerifyIdentity() {
               </div>
 
               <div className="form-group">
-                <label>Selfie (optional but recommended)</label>
-                <p className="field-hint">A photo of you holding your ID document next to your face.</p>
+                <label htmlFor="selfie">Selfie with your ID (optional but recommended)</label>
+                <p className="field-hint" id="selfie-hint">A photo of you holding your ID document next to your face.</p>
                 <input
                   type="file"
-                  accept="image/*"
+                  id="selfie"
+                  aria-describedby="selfie-hint"
+                  accept="image/jpeg,image/png,image/webp"
                   onChange={e => setSelfieFile(e.target.files[0])}
                 />
                 {selfieFile && <span className="file-chosen">{selfieFile.name}</span>}
               </div>
 
-              {error && <div className="error-msg">{error}</div>}
+              {error && <div className="error-msg" role="alert">{error}</div>}
 
               <button type="submit" className="btn-primary btn-full" disabled={submitting}>
                 {submitting ? 'Submitting…' : 'Submit for Verification'}

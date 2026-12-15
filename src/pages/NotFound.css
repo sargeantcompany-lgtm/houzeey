@@ -12,7 +12,7 @@
 .notfound-page h1 {
   font-size: 6rem;
   font-weight: 900;
-  color: #3bb54a;
+  color: var(--brand);
   margin: 0;
   line-height: 1;
 }
@@ -27,18 +27,4 @@
 .notfound-page p {
   color: #888;
   margin: 0 0 28px;
-}
-
-.btn-home {
-  padding: 12px 28px;
-  background: #3bb54a;
-  color: #fff;
-  border-radius: 10px;
-  font-weight: 700;
-  text-decoration: none;
-  transition: background 0.15s;
-}
-
-.btn-home:hover {
-  background: #2fa040;
 }

@@ -4,6 +4,16 @@ function getToken() {
   return localStorage.getItem('houzeey_token')
 }
 
+// `status` is the HTTP code (0 = no connection). `fields` maps a field name to its problem,
+// for forms that show errors beside each input.
+export class ApiError extends Error {
+  constructor(message, status, errors) {
+    super(message)
+    this.status = status
+    this.fields = Object.fromEntries((errors || []).map(e => [e.field, e.message]))
+  }
+}
+
 async function request(path, options = {}) {
   const token = getToken()
   const headers = { ...options.headers }
@@ -14,10 +24,23 @@ async function request(path, options = {}) {
 
   if (token) headers['Authorization'] = `Bearer ${token}`
 
-  const res = await fetch(`${BASE}${path}`, { ...options, headers })
+  let res
+  try {
+    res = await fetch(`${BASE}${path}`, { ...options, headers })
+  } catch {
+    throw new ApiError('Could not reach Houzeey. Check your internet connection and try again.', 0)
+  }
   const data = await res.json().catch(() => ({}))
 
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`)
+  if (!res.ok) {
+    // `signed_out` means this sign-in has ended, as opposed to a wrong password.
+    if (data.signed_out && token && token === getToken()) {
+      localStorage.removeItem('houzeey_token')
+      localStorage.removeItem('houzeey_session')
+      window.dispatchEvent(new Event('houzeey:signed-out'))
+    }
+    throw new ApiError(data.error || `Something went wrong (${res.status}). Please try again.`, res.status, data.errors)
+  }
   return data
 }
 
@@ -56,6 +79,7 @@ export const api = {
   auth: {
     register: (data) => post('/api/auth/register', data),
     login: (data) => post('/api/auth/login', data),
+    logout: () => request('/api/auth/logout', { method: 'POST', keepalive: true }),
     me: () => get('/api/auth/me'),
     updateProfile: (data) => put('/api/auth/me', data),
     changePassword: (data) => post('/api/auth/change-password', data),
@@ -97,14 +121,6 @@ export const api = {
     start: (data) => post('/api/conversations', data),
     messages: (id) => get(`/api/conversations/${id}/messages`),
     send: (id, content) => post(`/api/conversations/${id}/messages`, { content }),
-  },
-
-  // Payments
-  payments: {
-    history: () => get('/api/payments'),
-    leases: () => get('/api/payments/leases'),
-    pay: (data) => post('/api/payments', data),
-    createLease: (data) => post('/api/payments/leases', data),
   },
 
   // Users
@@ -183,16 +199,6 @@ export const api = {
     get: (offerId) => get(`/api/settlement/${offerId}`),
     updateMilestone: (offerId, milestoneId, completed) =>
       put(`/api/settlement/${offerId}/milestone/${milestoneId}`, { completed }),
-  },
-
-  // Rental applications
-  applications: {
-    forListing: (listingId) => get(`/api/applications/listing/${listingId}`),
-    mine: () => get('/api/applications/mine'),
-    received: () => get('/api/applications/received'),
-    get: (id) => get(`/api/applications/${id}`),
-    submit: (formData) => post('/api/applications', formData),
-    updateStatus: (id, status, notes) => put(`/api/applications/${id}/status`, { status, landlord_notes: notes }),
   },
 
   // Admin

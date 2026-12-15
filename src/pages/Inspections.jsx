@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { getSession } from '../auth'
+import { getSession, loginPath } from '../auth'
 import './Inspections.css'
 
 function formatDt(dt) {
@@ -155,7 +155,7 @@ export default function Inspections() {
                     </button>
                   )}
                   {!userId && (
-                    <button className="btn-outline-sm" onClick={() => navigate('/login')}>Log in to book</button>
+                    <button className="btn-outline-sm" onClick={() => navigate(loginPath())}>Log in to book</button>
                   )}
                 </div>
               ))}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Logo from '../components/Logo'
-import { login } from '../auth'
+import { login, registerPath, safeNext } from '../auth'
 import './Auth.css'
 
 export default function Login() {
@@ -9,9 +9,8 @@ export default function Login() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
-  const location = useLocation()
-  const from = location.state?.from?.pathname || '/'
-  const loginRequired = location.state?.reason === 'login_required'
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next'))
 
   function handleChange(e) {
     setError('')
@@ -23,7 +22,7 @@ export default function Login() {
     setLoading(true)
     try {
       await login(form)
-      navigate(from, { replace: true })
+      navigate(next, { replace: true })
     } catch (err) {
       setError(err.message || 'Login failed')
     } finally {
@@ -38,8 +37,8 @@ export default function Login() {
           <Logo />
         </Link>
         <h1>Welcome back</h1>
-        {loginRequired
-          ? <p className="auth-notice">Please log in to access that page.</p>
+        {next !== '/'
+          ? <p className="auth-notice">Log in and we&apos;ll take you back to where you were.</p>
           : <p className="auth-sub">Log in to your account</p>
         }
 
@@ -76,7 +75,7 @@ export default function Login() {
         </form>
 
         <p className="auth-switch">
-          Don't have an account? <Link to="/register">Sign up</Link>
+          Don't have an account? <Link to={registerPath(next)}>Sign up</Link>
         </p>
       </div>
     </div>

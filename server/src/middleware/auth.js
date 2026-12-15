@@ -51,7 +51,7 @@ async function loadUser(req) {
 export async function requireAuth(req, res, next) {
   try {
     const user = await loadUser(req)
-    if (!user) return res.status(401).json({ error: 'Please log in to continue.' })
+    if (!user) return res.status(401).json({ error: 'Please log in to continue.', signed_out: true })
     req.user = user
     next()
   } catch (err) {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
-import { getSession, isLoggedIn } from '../auth'
+import { getSession, isLoggedIn, loginPath } from '../auth'
 import { Avatar, FeatureLine, HouseArt, Icon, fullAddress, hueFor, money, priceText, shareListing, statusLabel, toast, toggleSave, useSaved } from '../craft/ui'
 
 function addDays(days) {
@@ -160,7 +160,7 @@ export default function ListingDetail() {
   const offerOpen = params.get('offer') === '1' && canOffer
   const closeOffer = () => { const p = new URLSearchParams(params); p.delete('offer'); setParams(p, { replace: true }) }
   const openOffer = () => {
-    if (!isLoggedIn()) { toast('Join or sign in to make an offer'); navigate('/login'); return }
+    if (!isLoggedIn()) { toast('Join or sign in to make an offer'); navigate(loginPath(`/listing/${id}?offer=1`)); return }
     const p = new URLSearchParams(params); p.set('offer', '1'); setParams(p)
   }
   const isSaved = saved.has(listing.id)
@@ -181,7 +181,7 @@ export default function ListingDetail() {
     e.preventDefault()
     const text = draft.trim()
     if (!text) return
-    if (!isLoggedIn()) { toast('Join or sign in to comment'); navigate('/login'); return }
+    if (!isLoggedIn()) { toast('Join or sign in to comment'); navigate(loginPath()); return }
     try { const c = await api.social.comment(listing.id, text); setComments(list => [...list, c]); setDraft('') } catch (err) { toast(err.message) }
   }
 
@@ -325,7 +325,7 @@ export default function ListingDetail() {
               <div>
                 <h2 className="contact-title">Message the owner</h2>
                 <p className="muted">Join or sign in to message the owner. Your contact details stay private.</p>
-                <Link className="btn btn-outline btn-block" to="/login">Sign in</Link>
+                <Link className="btn btn-outline btn-block" to={loginPath()}>Sign in</Link>
               </div>
             ))}
           </div>

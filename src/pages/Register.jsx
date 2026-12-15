@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Logo from '../components/Logo'
-import { register } from '../auth'
+import { loginPath, register, safeNext } from '../auth'
 import './Auth.css'
 
 const ROLES = [
@@ -14,6 +14,8 @@ export default function Register() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next'))
 
   function handleChange(e) {
     setError('')
@@ -27,7 +29,7 @@ export default function Register() {
     setLoading(true)
     try {
       await register(form)
-      navigate('/')
+      navigate(next, { replace: true })
     } catch (err) {
       setError(err.message || 'Registration failed')
     } finally {
@@ -48,7 +50,7 @@ export default function Register() {
           {error && <p className="auth-error">{error}</p>}
           <label>
             Full name
-            <input type="text" name="name" value={form.name} onChange={handleChange} placeholder="Jane Smith" required />
+            <input type="text" name="name" value={form.name} onChange={handleChange} placeholder="Jane Smith" maxLength={80} required />
           </label>
           <label>
             Email
@@ -74,7 +76,7 @@ export default function Register() {
         </form>
 
         <p className="auth-switch">
-          Already have an account? <Link to="/login">Log in</Link>
+          Already have an account? <Link to={loginPath(next)}>Log in</Link>
         </p>
       </div>
     </div>

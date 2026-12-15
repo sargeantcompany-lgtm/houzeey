@@ -46,11 +46,13 @@ router.post('/', requireAuth, async (req, res) => {
     // Let the Houzeey inbox know. Failures are logged; the ticket is already saved.
     sendAlertEmail({
       to: process.env.SUPPORT_EMAIL || 'hello@houzeey.com',
+      replyTo: req.user.email,
       subject: `New support ticket: ${subject}`,
       heading: 'New support ticket',
       lines: [`From: ${req.user.name} (${req.user.email})`, `Subject: ${subject}`, String(description)],
-      buttonText: 'Open the admin panel',
+      buttonText: 'Open Houzeey',
       path: '/admin',
+      footer: 'Reply to this email to answer the customer directly.',
     }).catch(err => console.error('Support ticket email failed:', err.message))
   } catch (err) {
     console.error(err)

@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
-import { isLoggedIn } from '../auth'
+import { isLoggedIn, loginPath } from '../auth'
 
 export const money = n => '$' + Math.round(Number(n) || 0).toLocaleString('en-AU')
 
@@ -145,7 +145,7 @@ export function useSaved() {
 }
 
 export async function toggleSave(id, navigate) {
-  if (!isLoggedIn()) { toast('Join or sign in to save homes'); navigate?.('/login'); return }
+  if (!isLoggedIn()) { toast('Join or sign in to save homes'); navigate?.(loginPath()); return }
   const was = savedIds.has(id)
   savedIds = new Set(savedIds); was ? savedIds.delete(id) : savedIds.add(id); emit()
   try {

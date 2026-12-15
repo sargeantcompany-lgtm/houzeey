@@ -126,6 +126,7 @@ export const api = {
     login: (email: string, password: string) => post<{ token: string; user: User }>('/api/auth/login', { email, password }),
     register: (data: { name: string; email: string; password: string; role: 'buyer' | 'seller' }) =>
       post<{ token: string; user: User }>('/api/auth/register', data),
+    logout: () => post<{ success: boolean }>('/api/auth/logout'),
     me: () => get<User>('/api/auth/me'),
     forgotPassword: (email: string) => post<{ message?: string }>('/api/auth/forgot-password', { email }),
     deleteAccount: (password: string) => del<{ success: boolean }>('/api/auth/account', { password }),

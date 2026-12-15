@@ -18,6 +18,8 @@ export async function login({ email, password }) {
 }
 
 export function logout() {
+  // Ends the session on the server too. The page doesn't need to wait for it.
+  if (localStorage.getItem(TOKEN_KEY)) api.auth.logout().catch(() => {})
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(SESSION_KEY)
 }
@@ -35,13 +37,35 @@ export function isLoggedIn() {
   return !!localStorage.getItem(TOKEN_KEY) && !!getSession()
 }
 
+// Where to go after signing in. Only paths on this site are allowed, so a link like
+// /login?next=https://other-site.com can't send people somewhere else.
+export function safeNext(value) {
+  if (!value?.startsWith('/')) return '/'
+  let url
+  try {
+    url = new URL(value, window.location.origin)
+  } catch {
+    return '/'
+  }
+  if (url.origin !== window.location.origin || /^\/(login|register)(\/|$)/.test(url.pathname)) return '/'
+  return url.pathname + url.search + url.hash
+}
+
+export function authPath(page, next = window.location.pathname + window.location.search) {
+  const target = safeNext(next)
+  return target === '/' ? page : `${page}?next=${encodeURIComponent(target)}`
+}
+export const loginPath = next => authPath('/login', next)
+export const registerPath = next => authPath('/register', next)
+
+// api.js signs the person out if the server says the session has ended. Any other
+// failure, such as no connection, leaves them signed in.
 export async function refreshSession() {
   try {
     const user = await api.auth.me()
     localStorage.setItem(SESSION_KEY, JSON.stringify(user))
     return user
   } catch {
-    logout()
     return null
   }
 }

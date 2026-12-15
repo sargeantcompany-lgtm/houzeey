@@ -42,7 +42,7 @@ export async function checkEmailConnection() {
   }
 }
 
-export async function sendEmail({ to, subject, html, text }) {
+export async function sendEmail({ to, replyTo, subject, html, text }) {
   // Local development without SMTP: log the email (including any links) instead of failing.
   // Production still fails so nothing is silently skipped.
   if (!isEmailConfigured() && process.env.NODE_ENV !== 'production') {
@@ -55,6 +55,7 @@ export async function sendEmail({ to, subject, html, text }) {
   await transport.sendMail({
     from: EMAIL_FROM,
     to,
+    replyTo,
     subject,
     html,
     text,
@@ -71,10 +72,11 @@ export function siteUrl() {
 }
 
 // A short branded email with one button. All text is escaped here.
-export async function sendAlertEmail({ to, subject, heading, lines, buttonText, path, footer }) {
+export async function sendAlertEmail({ to, replyTo, subject, heading, lines, buttonText, path, footer }) {
   const url = `${siteUrl()}${path}`
   await sendEmail({
     to,
+    replyTo,
     subject: subject.replace(/[\r\n]+/g, ' '),
     text: `${heading}\n\n${lines.join('\n\n')}\n\n${buttonText}: ${url}\n${footer ? `\n${footer}\n` : ''}`,
     html: `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;color:#173b49">

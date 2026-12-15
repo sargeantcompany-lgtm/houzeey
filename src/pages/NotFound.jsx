@@ -6,8 +6,8 @@ export default function NotFound() {
     <div className="notfound-page">
       <h1>404</h1>
       <h2>Page not found</h2>
-      <p>The page you're looking for doesn't exist.</p>
-      <Link to="/" className="btn-home">Go home</Link>
+      <p>The page you&apos;re looking for doesn&apos;t exist.</p>
+      <Link to="/" className="btn btn-primary">Go home</Link>
     </div>
   )
 }

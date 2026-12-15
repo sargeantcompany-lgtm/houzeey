@@ -44,6 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    // End the session on the server too, but sign out here even with no connection.
+    await Promise.race([api.auth.logout().catch(() => {}), new Promise((done) => setTimeout(done, 3000))]);
     await setToken(null);
     setUser(null);
   }, []);

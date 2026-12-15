@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { getSession, isLoggedIn } from '../auth'
+import { getSession, isLoggedIn, loginPath } from '../auth'
 import { Avatar, FeatureLine, HouseArt, Icon, fullAddress, hueFor, listingImages, priceText, shareListing, timeAgo, toast, toggleSave } from './ui'
 
 // Plays a muted video only while it is mostly on screen.
@@ -24,7 +24,7 @@ export function useLike(post) {
   const [liked, setLiked] = useState(!!post.liked)
   const [count, setCount] = useState(post.like_count || 0)
   async function setLike(on) {
-    if (!isLoggedIn()) { toast('Join or sign in to like homes'); navigate('/login'); return }
+    if (!isLoggedIn()) { toast('Join or sign in to like homes'); navigate(loginPath()); return }
     if (on === liked) return
     setLiked(on); setCount(c => c + (on ? 1 : -1))
     try {
@@ -79,7 +79,7 @@ export default function Post({ post, saved }) {
     e.preventDefault()
     const text = draft.trim()
     if (!text) return
-    if (!isLoggedIn()) { toast('Join or sign in to comment'); navigate('/login'); return }
+    if (!isLoggedIn()) { toast('Join or sign in to comment'); navigate(loginPath()); return }
     try {
       const c = await api.social.comment(post.id, text)
       setComments(list => [...list, c]); setCommentTotal(n => n + 1); setDraft('')

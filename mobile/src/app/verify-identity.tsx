@@ -12,8 +12,7 @@ import { colors, radius, serif } from '@/lib/theme';
 const DOCS = [
   { value: 'drivers_licence', label: 'Driver’s licence' },
   { value: 'passport', label: 'Passport' },
-  { value: 'medicare', label: 'Medicare card' },
-  { value: 'national_id', label: 'Other photo ID' },
+  { value: 'proof_of_age', label: 'Proof of age / photo card' },
 ];
 
 function PhotoSlot({ title, hint, photo, onCamera, onLibrary, onClear }: {
