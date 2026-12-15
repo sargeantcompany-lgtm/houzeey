@@ -330,3 +330,5 @@
     width: 100%;
   }
 }
+
+.solicitor-review-card > p a { color: var(--brand); font-weight: 600; text-decoration: underline; }

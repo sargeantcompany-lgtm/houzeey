@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { api } from '../api'
 import Logo from '../components/Logo'
+import { SUPPORT_EMAIL } from '../siteConfig'
 import './Auth.css'
 
 export default function ResetPassword() {
@@ -36,7 +37,13 @@ export default function ResetPassword() {
     return (
       <div className="auth-page">
         <div className="auth-card">
-          <p className="auth-error">Invalid reset link. <Link to="/forgot-password">Request a new one</Link></p>
+          <Link to="/" className="auth-logo" aria-label="Houzeey home">
+            <Logo />
+          </Link>
+          <h1>This reset link isn&apos;t valid</h1>
+          <p className="auth-sub">It may be incomplete. Request a new link and we&apos;ll email it to you.</p>
+          <Link to="/forgot-password" className="auth-btn">Request a new link</Link>
+          <p className="auth-footer-link"><a href={`mailto:${SUPPORT_EMAIL}`}>Contact support</a></p>
         </div>
       </div>
     )

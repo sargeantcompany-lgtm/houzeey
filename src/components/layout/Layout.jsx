@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { getSession, logout } from '../../auth'
+import { getSession, loginPath, logout, registerPath } from '../../auth'
 import { api } from '../../api'
 import Logo from '../Logo'
 import { Icon, loadSaved, resetSaved, useSaved } from '../../craft/ui'
+import { useSignedOut } from '../../useSignedOut'
 
 const PAGE_NAMES = { '/': 'home', '/tours': 'tours', '/buy': 'search', '/sell': 'sell', '/offers': 'offers', '/my-listings': 'mine', '/saved': 'saved', '/guides': 'guides' }
 
@@ -24,8 +25,10 @@ function useOfferBadge(userId, pathname) {
 }
 
 export default function Layout() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const navigate = useNavigate()
+  useSignedOut()
+  const here = pathname + search
   const session = getSession()
   const userId = session?.id
   // The menu remembers which page it was opened on, so it closes itself when the page changes.
@@ -64,8 +67,8 @@ export default function Layout() {
       <a className="skip" href="#main">Skip to content</a>
       <header className="site-header">
         <div className="header-inner">
-          <button className="icon-btn menu-btn" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="mobileNav" onClick={() => setMenuFor(menuOpen ? null : pathname)}>
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          <button className="icon-btn menu-btn" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="mobileNav" onClick={() => setMenuFor(menuOpen ? null : pathname)}>
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d={menuOpen ? 'M5 5l14 14M19 5 5 19' : 'M3 6h18M3 12h18M3 18h18'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           </button>
           <Link className="logo" to="/" aria-label="Houzeey home"><Logo /></Link>
           <nav className="main-nav" aria-label="Main">
@@ -75,6 +78,7 @@ export default function Layout() {
             <NavLink to="/sell" className={navCls} aria-current={current('/sell')}>Sell</NavLink>
             <NavLink to="/offers" className={navCls} aria-current={current('/offers')}>Offers{badge(offerBadge)}</NavLink>
             <NavLink to="/my-listings" className={navCls} aria-current={current('/my-listings')}>My listings</NavLink>
+            {userId && <NavLink to="/messages" className={navCls} aria-current={current('/messages')}>Messages</NavLink>}
           </nav>
           <div className="header-actions">
             <Link className="btn btn-outline post-video-btn" to="/sell?step=media"><Icon.video />Post a video tour</Link>
@@ -96,8 +100,8 @@ export default function Layout() {
                 </>
               ) : (
                 <>
-                  <Link className="btn btn-ghost" to="/login">Sign in</Link>
-                  <Link className="btn btn-primary" to="/register">Join</Link>
+                  <Link className="btn btn-ghost" to={loginPath(here)}>Sign in</Link>
+                  <Link className="btn btn-primary" to={registerPath(here)}>Join</Link>
                 </>
               )}
             </div>
@@ -118,13 +122,13 @@ export default function Layout() {
           <div className="mobile-auth">
             {userId
               ? <button className="btn btn-outline btn-block" onClick={signOut}>Sign out</button>
-              : <><Link className="btn btn-primary btn-block" to="/register">Join</Link><Link className="btn btn-outline btn-block" to="/login">Sign in</Link></>}
+              : <><Link className="btn btn-primary btn-block" to={registerPath(here)}>Join</Link><Link className="btn btn-outline btn-block" to={loginPath(here)}>Sign in</Link></>}
           </div>
         </nav>
       </header>
 
       <main id="main">
-        <Outlet />
+        <Suspense fallback={<div className="page-loading" />}><Outlet /></Suspense>
       </main>
 
       <footer className="site-footer">
@@ -154,6 +158,9 @@ export default function Layout() {
             <Link to="/buy?state=QLD">Queensland</Link>
             <Link to="/buy?state=WA">Western Australia</Link>
             <Link to="/buy?state=SA">South Australia</Link>
+            <Link to="/buy?state=TAS">Tasmania</Link>
+            <Link to="/buy?state=ACT">Australian Capital Territory</Link>
+            <Link to="/buy?state=NT">Northern Territory</Link>
           </div>
         </div>
         <div className="container footer-base">

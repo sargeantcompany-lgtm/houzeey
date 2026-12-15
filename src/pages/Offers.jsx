@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
+import { downloadLetter } from '../downloadLetter'
 import { Cover, money, priceText, toast } from '../craft/ui'
 
 // Which document each state calls the seller disclosure, and its cooling-off period.
@@ -48,17 +49,6 @@ function checklistFor(o) {
   items.push({ k: 'pexa', t: 'Settlement booked (PEXA electronic settlement)', who: 'Both solicitors' })
   items.push({ k: 'settled', t: 'Settled: balance paid and keys handed over', who: 'Both solicitors' })
   return items
-}
-
-async function downloadLetter(id) {
-  try {
-    const res = await fetch(api.offers.pdf(id), { headers: { Authorization: `Bearer ${localStorage.getItem('houzeey_token')}` } })
-    if (!res.ok) throw new Error()
-    const url = URL.createObjectURL(await res.blob())
-    const a = document.createElement('a')
-    a.href = url; a.download = 'houzeey-letter-of-offer.pdf'; a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 2000)
-  } catch { toast('Could not download the letter of offer') }
 }
 
 function SolicitorCard({ side, mine, solicitor, onSave }) {

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { getSession, loginPath } from '../auth'
+import FriendlyNotFound from '../components/FriendlyNotFound'
 import './Inspections.css'
 
 function formatDt(dt) {
@@ -45,9 +46,7 @@ export default function Inspections() {
         setSlots(s)
         if (mine) setMyInspections(mine)
       })
-      .catch(requestError => {
-        if (current) setError(requestError.message || 'Could not load inspection details.')
-      })
+      .catch(() => {})
       .finally(() => {
         if (current) setLoading(false)
       })
@@ -98,6 +97,7 @@ export default function Inspections() {
   }
 
   if (loading) return <div className="container"><p className="loading-text">Loading…</p></div>
+  if (!listing) return <FriendlyNotFound />
   if (!listing) return <div className="container"><p role="alert">{error || 'Listing not found.'}</p></div>
 
   return (

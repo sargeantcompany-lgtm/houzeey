@@ -517,9 +517,34 @@
     grid-template-columns: 1fr;
   }
 
+  .dashboard-grid > * { min-width: 0; }
+
   .dash-sidebar {
     position: static;
+    padding: 16px;
   }
+
+  .dash-profile {
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+  }
+
+  .dash-nav {
+    flex-direction: row;
+    gap: 6px;
+    overflow-x: auto;
+  }
+
+  .dash-nav-item {
+    display: flex;
+    flex: none;
+    align-items: center;
+    width: auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  .dash-divider { display: none; }
 
   .listing-row {
     flex-wrap: wrap;

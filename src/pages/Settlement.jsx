@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { api } from '../api'
+import FriendlyNotFound from '../components/FriendlyNotFound'
+import { downloadLetter } from '../downloadLetter'
 import './Settlement.css'
 
 function fmtDate(d) {
@@ -24,7 +26,7 @@ export default function Settlement() {
       api.settlement.get(offerId),
     ])
       .then(([o, m]) => { setOffer(o); setMilestones(m) })
-      .catch(requestError => setError(requestError.message || 'Could not load settlement details.'))
+      .catch(() => {})
       .finally(() => setLoading(false))
   }, [offerId])
 
@@ -41,7 +43,7 @@ export default function Settlement() {
   }
 
   if (loading) return <div className="container"><p className="loading-text">Loading…</p></div>
-  if (!offer) return <div className="container"><p role="alert">{error || 'Offer not found.'}</p></div>
+  if (!offer) return <FriendlyNotFound title="We couldn't find that settlement" text="Check the link, or open it from your offers. Only the buyer and seller can see it." linkTo="/offers" linkText="Go to my offers" />
 
   const completed = milestones.filter(m => m.completed).length
   const total = milestones.length
@@ -57,9 +59,9 @@ export default function Settlement() {
             <h1>Settlement Tracker</h1>
             <p className="settlement-property">{offer.listing_title} — {offer.listing_address}</p>
           </div>
-          <a href={api.offers.pdf(offerId)} target="_blank" rel="noreferrer" className="btn-outline-sm">
+          <button type="button" className="btn-outline-sm" onClick={() => downloadLetter(offerId)}>
             📄 Letter of Offer PDF
-          </a>
+          </button>
         </div>
 
         {/* Offer summary */}

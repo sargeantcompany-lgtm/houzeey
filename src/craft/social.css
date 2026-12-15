@@ -353,3 +353,13 @@ a.pill.is-offer { text-decoration: none; }
   .feed-side { position: static; grid-row: 1; display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .pulse, .burst.go, .like.is-on svg { animation: none; } }
+
+/* Tours placeholder while the first homes load */
+.reel-skeleton { display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 24px 20px 32px; background: linear-gradient(160deg, #24566a, #173b49); }
+.sk { display: block; border-radius: 8px; background: rgba(255,255,255,.18); animation: sk-pulse 1.4s ease-in-out infinite; }
+.sk-avatar { width: 34px; height: 34px; border-radius: 50%; }
+.sk-price { width: 45%; height: 26px; }
+.sk-line { width: 75%; height: 16px; }
+.sk-button { width: 55%; height: 38px; }
+@keyframes sk-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }

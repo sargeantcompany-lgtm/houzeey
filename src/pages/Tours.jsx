@@ -86,7 +86,11 @@ export default function Tours() {
     <>
       <h1 className="visually-hidden">Video and photo tours</h1>
       <div className="reels" ref={rootRef} aria-label="Property tours. Scroll for the next home.">
-        {posts === null && <section className="reel reel-end"><div><p>Loading tours…</p></div></section>}
+        {posts === null && (
+          <section className="reel reel-skeleton" role="status" aria-label="Loading tours">
+            <span className="sk sk-avatar" /><span className="sk sk-price" /><span className="sk sk-line" /><span className="sk sk-button" />
+          </section>
+        )}
         {posts?.map(p => <Reel key={p.id} post={p} saved={saved.has(p.id)} />)}
         <section className="reel reel-end">
           <div>

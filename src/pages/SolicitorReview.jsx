@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api'
 import Logo from '../components/Logo'
+import { SUPPORT_EMAIL } from '../siteConfig'
 import './SolicitorReview.css'
 
 function formatPrice(review) {
@@ -59,7 +60,19 @@ export default function SolicitorReview() {
   }
 
   if (loading) return <main className="solicitor-review-page"><p className="solicitor-review-state">Loading review request…</p></main>
-  if (error && !review) return <main className="solicitor-review-page"><div className="solicitor-review-card"><span className="solicitor-review-kicker">Houzeey · Legal review</span><h1>Review link unavailable</h1><p>{error}</p></div></main>
+  if (error && !review) return (
+    <main className="solicitor-review-page">
+      <div className="solicitor-review-wrap">
+        <div className="solicitor-review-brand"><Logo /><small>Private property marketplace</small></div>
+        <div className="solicitor-review-card">
+          <span className="solicitor-review-kicker">Houzeey · Legal review</span>
+          <h1>Review link unavailable</h1>
+          <p>{error}</p>
+          <p>Ask the seller to send you a new link, or <a href={`mailto:${SUPPORT_EMAIL}`}>contact support</a>.</p>
+        </div>
+      </div>
+    </main>
+  )
 
   return (
     <main className="solicitor-review-page">

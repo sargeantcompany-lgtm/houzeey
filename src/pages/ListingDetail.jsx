@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
+import FriendlyNotFound from '../components/FriendlyNotFound'
 import { getSession, isLoggedIn, loginPath } from '../auth'
 import { Avatar, FeatureLine, HouseArt, Icon, fullAddress, hueFor, money, priceText, shareListing, statusLabel, toast, toggleSave, useSaved } from '../craft/ui'
 
@@ -144,15 +145,7 @@ export default function ListingDetail() {
     ]
   }, [listing])
 
-  if (missing) {
-    return (
-      <div className="container empty">
-        <h1>We couldn&apos;t find that property</h1>
-        <p>It may have been removed by its owner, or it isn&apos;t live yet.</p>
-        <Link className="btn btn-primary" to="/buy">Browse properties</Link>
-      </div>
-    )
-  }
+  if (missing) return <FriendlyNotFound />
   if (!listing) return <div className="container property"><p className="muted">Loading…</p></div>
 
   const isOwner = session?.id === listing.user_id

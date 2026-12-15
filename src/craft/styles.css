@@ -82,6 +82,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .menu-btn { display: none; margin-left: -10px; }
 .mobile-nav { border-top: 1px solid var(--line); padding: 8px var(--pad) 16px; background: #fff; box-shadow: 0 8px 20px rgba(0,0,0,.08); }
 .mobile-nav a { display: block; padding: 12px 4px; text-decoration: none; font-weight: 600; color: var(--ink-strong); border-bottom: 1px solid var(--line); }
+.mobile-auth .btn { display: flex; text-align: center; border: 1px solid transparent; }
+.mobile-auth .btn-primary { color: #fff; }
+.mobile-auth .btn-outline { border-color: var(--line); }
+.page-loading { min-height: 70vh; }
 .mobile-auth { display: grid; gap: 8px; padding-top: 16px; }
 
 /* hero */
@@ -144,7 +148,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .card-badge { position: absolute; top: 12px; left: 12px; background: #fff; color: var(--ink-strong); font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
 .card-badge.is-sold, .pill.is-sold { background: var(--ink-strong); color: #fff; }
 .heart { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.92); color: var(--ink-strong); display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
-.heart svg { fill: none; }
+.heart svg, .saved-link svg, #pSave svg { fill: none; }
 .heart.is-saved { color: var(--alert); }
 .heart.is-saved svg, #pSave.is-saved svg { fill: currentColor; }
 #pSave.is-saved { color: var(--alert); border-color: var(--alert); }
@@ -204,11 +208,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .field input, .field select, .field textarea { width: 100%; border: 1px solid #c3c9cf; border-radius: var(--radius-sm); padding: 11px 12px; background: #fff; min-height: 46px; }
 .field textarea { resize: vertical; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--ink); outline: 2px solid rgba(51,63,72,.15); }
+.field [aria-invalid="true"] { border-color: var(--alert); }
+.field-error { color: var(--alert); font-weight: 600; font-size: 14px; }
 .field-inline { margin: 0; }
 .field-inline select { min-width: 130px; }
 .results { padding: 32px 0 64px; }
 .results-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
-.results-head h1 { font-size: 28px; margin-bottom: 4px; }
+.results-head > div { min-width: 0; }
+.results-head h1 { font-size: 28px; margin-bottom: 4px; overflow-wrap: anywhere; }
 .results-head p { margin: 0; }
 .result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
 .empty { text-align: center; padding: 64px 16px; }
@@ -409,6 +416,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .mine-item { grid-template-columns: 1fr; gap: 0; }
   .mine-body { padding: 16px; }
   .footer-grid { grid-template-columns: 1fr 1fr; }
+  .footer-grid a:not(.logo) { display: flex; align-items: center; min-height: 44px; }
+  .footer-base a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
   .modal-card { padding: 24px 20px; }
 }
 

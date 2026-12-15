@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { api } from '../api'
+import { getSession } from '../auth'
+import FriendlyNotFound from '../components/FriendlyNotFound'
 import './EditListing.css'
 
 export default function EditListing() {
@@ -14,6 +16,7 @@ export default function EditListing() {
 
   useEffect(() => {
     api.listings.get(id).then(l => {
+      if (l.user_id !== getSession()?.id) { setLoading(false); return }
       setForm({
         type: l.type || 'sale',
         property_type: l.property_type || 'house',
@@ -33,10 +36,7 @@ export default function EditListing() {
         status: l.status || 'active',
       })
       setLoading(false)
-    }).catch(() => {
-      setError('Failed to load listing')
-      setLoading(false)
-    })
+    }).catch(() => setLoading(false))
   }, [id])
 
   function handleChange(e) {
@@ -78,7 +78,7 @@ export default function EditListing() {
   }
 
   if (loading) return <div className="edit-listing-page"><div className="container"><p>Loading…</p></div></div>
-  if (!form) return <div className="edit-listing-page"><div className="container"><p>{error || 'Listing not found'}</p></div></div>
+  if (!form) return <FriendlyNotFound title="We couldn't find that listing" text="It may have been deleted, or it belongs to a different account." linkTo="/my-listings" linkText="Go to my listings" />
 
   return (
     <div className="edit-listing-page">

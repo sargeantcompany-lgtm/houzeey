@@ -57,6 +57,8 @@ function StoryViewer({ stories, start, onClose }) {
   )
 }
 
+const CALC_MAX = 15000000
+
 export default function Home() {
   const navigate = useNavigate()
   const session = getSession()
@@ -117,7 +119,7 @@ export default function Home() {
         <form className="feed-search" role="search" onSubmit={e => { e.preventDefault(); navigate(`/buy${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`) }}>
           <div className="search-input-wrap">
             <Icon.search />
-            <input value={query} onChange={e => setQuery(e.target.value)} type="search" placeholder="Search suburb, postcode or state" aria-label="Search suburb, postcode or state" />
+            <input value={query} onChange={e => setQuery(e.target.value)} type="search" placeholder="Suburb, postcode or state" maxLength={100} aria-label="Suburb, postcode or state" />
           </div>
           <button className="btn btn-primary" type="submit">Search</button>
         </form>
@@ -193,9 +195,9 @@ export default function Home() {
         <div className="side-card side-sell">
           <h2>Sell it yourself, keep the commission</h2>
           <label className="field"><span>Your expected sale price</span>
-            <input type="range" min="200000" max="3000000" step="10000" value={calc} onChange={e => setCalc(Number(e.target.value))} />
+            <input type="range" min="200000" max={CALC_MAX} step="50000" value={calc} onChange={e => setCalc(Number(e.target.value))} />
           </label>
-          <p className="side-calc">{money(calc)} home: keep about <strong>{money(calc * 0.022 + 3500)}</strong></p>
+          <p className="side-calc">{money(calc)}{calc === CALC_MAX ? '+' : ''} home: keep about <strong>{money(calc * 0.022 + 3500)}</strong></p>
           <p className="muted small-note">Typical 2.2% agent fee plus a $3,500 marketing package.</p>
           <Link className="btn btn-primary btn-block" to="/sell">Post your property</Link>
         </div>
