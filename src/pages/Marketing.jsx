@@ -4,7 +4,7 @@ import { api } from '../api'
 import { getSession } from '../auth'
 import './Marketing.css'
 
-const CONTACT_TYPES = ['all', 'general', 'buyer', 'seller', 'agent', 'landlord', 'tenant']
+const CONTACT_TYPES = ['all', 'general', 'buyer', 'seller']
 
 export default function Marketing() {
   const session = getSession()
@@ -216,7 +216,7 @@ export default function Marketing() {
               )}
             </div>
 
-            <p className="csv-hint">💡 CSV format: <code>email,name,phone,type</code> — type can be: buyer, seller, agent, landlord, tenant, general</p>
+            <p className="csv-hint">💡 CSV format: <code>email,name,phone,type</code> — type can be: buyer, seller, general</p>
           </div>
         )}
 

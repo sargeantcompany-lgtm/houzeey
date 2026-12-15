@@ -171,7 +171,7 @@ export default function EditListing() {
               <h3>Pricing</h3>
               <div className="field-row">
                 <label>
-                  {form.type === 'sale' ? 'Asking price ($)' : 'Weekly rent ($)'}
+                  Asking price ($)
                   <input type="number" name="price" value={form.price} onChange={handleChange} />
                 </label>
                 <label>

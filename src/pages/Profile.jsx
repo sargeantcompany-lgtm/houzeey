@@ -1,7 +1,20 @@
 import { useState, useEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { getSession, refreshSession, logout } from '../auth'
+import { toast } from '../craft/ui'
 import './Profile.css'
+
+const NAME_MAX = 80
+const BIO_MAX = 1000
+const ROLE_LABELS = { buyer: 'Buyer', seller: 'Seller', admin: 'Admin' }
+
+// The same rule as the server: an 04 mobile, or a +61 number. Blank is fine.
+function phoneProblem(phone) {
+  const digits = phone.replace(/[\s()-]/g, '')
+  if (!digits || /^(\+61[2-478]\d{8}|04\d{8})$/.test(digits)) return ''
+  return 'Enter an Australian phone number, like 0400 000 000 or +61 400 000 000.'
+}
 
 export default function Profile() {
   const session = getSession()
@@ -14,6 +27,7 @@ export default function Profile() {
   const [avatarPreview, setAvatarPreview] = useState(null)
   const [avatarFile, setAvatarFile] = useState(null)
   const [msg, setMsg] = useState({ type: '', text: '' })
+  const [fieldErrors, setFieldErrors] = useState({})
   const [deletePassword, setDeletePassword] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [reviews, setReviews] = useState({ reviews: [], avg_rating: 0, count: 0 })
@@ -38,6 +52,9 @@ export default function Profile() {
 
   async function handleSaveProfile(e) {
     e.preventDefault()
+    const phone = phoneProblem(form.phone)
+    setFieldErrors(phone ? { phone } : {})
+    if (phone) return
     setSaving(true)
     try {
       let updated
@@ -53,8 +70,10 @@ export default function Profile() {
       }
       setProfile(updated)
       refreshSession()
-      flash('success', 'Profile updated.')
+      setAvatarFile(null)
+      toast('Profile saved')
     } catch (err) {
+      setFieldErrors(err.fields || {})
       flash('error', err.message || 'Failed to save')
     } finally {
       setSaving(false)
@@ -103,15 +122,6 @@ export default function Profile() {
   const avatarSrc = avatarPreview || profile?.avatar_url
   const initial = (profile?.name || session?.name || '?')[0].toUpperCase()
 
-  const roleBadge = {
-    buyer: 'Buyer',
-    renter: 'Renter',
-    seller: 'Seller / Landlord',
-    landlord: 'Landlord',
-    buyer_agent: 'Buyer Agent',
-    admin: 'Admin',
-  }
-
   if (loading) return <div className="profile-page"><div className="container"><p>Loading…</p></div></div>
 
   return (
@@ -131,7 +141,7 @@ export default function Profile() {
             </div>
 
             <h2 className="profile-name">{profile?.name}</h2>
-            <div className="profile-role-badge">{roleBadge[profile?.role] || profile?.role}</div>
+            <div className="profile-role-badge">{ROLE_LABELS[profile?.role] || profile?.role}</div>
 
             {profile?.verified && <div className="profile-verified">✓ Identity Verified</div>}
 
@@ -170,16 +180,19 @@ export default function Profile() {
                   <div className="pf-row">
                     <label>
                       Full name
-                      <input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required />
+                      <input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} maxLength={NAME_MAX} required />
+                      {fieldErrors.name && <span className="pf-field-error" role="alert">{fieldErrors.name}</span>}
                     </label>
                     <label>
                       Phone number
-                      <input type="tel" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="+61 400 000 000" />
+                      <input type="tel" value={form.phone} onChange={e => { setFieldErrors({}); setForm(f => ({ ...f, phone: e.target.value })) }} placeholder="0400 000 000" maxLength={20} aria-invalid={Boolean(fieldErrors.phone)} />
+                      {fieldErrors.phone && <span className="pf-field-error" role="alert">{fieldErrors.phone}</span>}
                     </label>
                   </div>
                   <label className="full">
                     Bio (optional)
-                    <textarea value={form.bio} onChange={e => setForm(f => ({ ...f, bio: e.target.value }))} rows={4} placeholder="Tell others a bit about yourself…" />
+                    <textarea value={form.bio} onChange={e => setForm(f => ({ ...f, bio: e.target.value }))} rows={4} maxLength={BIO_MAX} placeholder="Tell others a bit about yourself…" />
+                    {fieldErrors.bio && <span className="pf-field-error" role="alert">{fieldErrors.bio}</span>}
                   </label>
                 </div>
 
@@ -191,11 +204,11 @@ export default function Profile() {
                   </div>
                   <div className="pf-read-only">
                     <span>Role</span>
-                    <strong>{roleBadge[profile?.role] || profile?.role}</strong>
+                    <strong>{ROLE_LABELS[profile?.role] || profile?.role}</strong>
                   </div>
                   <div className="pf-read-only">
                     <span>Identity verified</span>
-                    <strong>{profile?.verified ? '✓ Yes' : 'Not yet — '}<a href="/verify-identity" style={{ color: 'var(--green)' }}>Verify now</a></strong>
+                    <strong>{profile?.verified ? '✓ Yes' : <>Not yet. <Link to="/verify-identity" style={{ color: 'var(--green)' }}>Verify now</Link></>}</strong>
                   </div>
                 </div>
 

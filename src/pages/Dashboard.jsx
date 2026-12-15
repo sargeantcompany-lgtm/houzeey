@@ -21,8 +21,6 @@ export default function Dashboard() {
   const [videoRetryProgress, setVideoRetryProgress] = useState(0)
   const [offers, setOffers] = useState([])
   const [inspections, setInspections] = useState([])
-  const [applications, setApplications] = useState([])
-  const [myApplications, setMyApplications] = useState([])
   const [loading, setLoading] = useState(true)
   const [tabLoading, setTabLoading] = useState(false)
   const [statusUpdating, setStatusUpdating] = useState(null)
@@ -72,14 +70,6 @@ export default function Dashboard() {
       if (t === 'Inspections') {
         const data = await api.inspections.received()
         setInspections(data)
-      }
-      if (t === 'Applications') {
-        const data = await api.applications.received()
-        setApplications(data)
-      }
-      if (t === 'My Applications') {
-        const data = await api.applications.mine()
-        setMyApplications(data)
       }
     } catch {
       // silently ignore
@@ -161,14 +151,14 @@ export default function Dashboard() {
 
   const statusColor = (s) => {
     if (s === 'active') return 'status-active'
-    if (s === 'under_offer' || s === 'leased') return 'status-pending'
+    if (s === 'under_offer') return 'status-pending'
     if (s === 'pending_review' || s === 'needs_changes') return 'status-pending'
     if (s === 'sold' || s === 'withdrawn') return 'status-closed'
     return ''
   }
 
   const statusLabel = (s) => ({
-    active: 'Active', under_offer: 'Under Offer', leased: 'Leased',
+    active: 'Active', under_offer: 'Under Offer',
     pending_review: 'Awaiting solicitor review', needs_changes: 'Changes requested',
     sold: 'Sold', withdrawn: 'Withdrawn', pending: 'Pending',
     approved: 'Approved', rejected: 'Rejected',
@@ -231,7 +221,6 @@ export default function Dashboard() {
                     { val: loading ? '…' : stats?.active_listings ?? 0, label: 'Active listings' },
                     { val: loading ? '…' : stats?.total_views ?? 0, label: 'Total views' },
                     { val: loading ? '…' : stats?.enquiries ?? 0, label: 'Enquiries' },
-                    { val: loading ? '…' : stats?.monthly_payments ? `$${Number(stats.monthly_payments).toLocaleString()}` : '$0', label: 'Paid this month' },
                   ].map(s => (
                     <div key={s.label} className="dash-stat">
                       <span className="dash-stat-val">{s.val}</span>
@@ -279,7 +268,7 @@ export default function Dashboard() {
                           <span className="listing-badge sale">Private sale</span>
                           <div>
                             <div className="listing-row-title">{l.title}</div>
-                            <div className="listing-row-sub">{l.suburb}, {l.state} &nbsp;·&nbsp; ${Number(l.price).toLocaleString()}{l.type === 'rent' ? '/wk' : ''}</div>
+                            <div className="listing-row-sub">{l.suburb}, {l.state} &nbsp;·&nbsp; ${Number(l.price).toLocaleString()}</div>
                             {videosByListingId.has(l.id) && (
                               <>
                                 <div className={`video-processing-status video-status-${videosByListingId.get(l.id).status}`}>
@@ -397,74 +386,10 @@ export default function Dashboard() {
                               {' '}
                               {new Date(i.datetime).toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' })}
                             </div>
-                            <div className="listing-row-sub">Booked by {i.booker_name || 'Tenant'}{i.notes ? ` · ${i.notes}` : ''}</div>
+                            <div className="listing-row-sub">Booked by {i.booker_name || 'a buyer'}{i.notes ? ` · ${i.notes}` : ''}</div>
                           </div>
                         </div>
                         <span className={`row-status ${i.status === 'confirmed' ? 'status-active' : ''}`}>{statusLabel(i.status)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* ── Rental Applications ── */}
-            {tab === 'Applications' && (
-              <section className="dash-section">
-                <div className="section-head">
-                  <h2>Rental Applications</h2>
-                </div>
-
-                {tabLoading ? <p>Loading…</p> : applications.length === 0 ? (
-                  <p className="dash-empty">No rental applications received yet.</p>
-                ) : (
-                  <div className="listings-table">
-                    {applications.map(a => (
-                      <div key={a.id} className="listing-row">
-                        <div className="listing-row-info" style={{ flex: 1 }}>
-                          <div>
-                            <div className="listing-row-title">{a.tenant_name} <span className="listing-row-sub">({a.tenant_email})</span></div>
-                            <div className="listing-row-sub">
-                              {a.employment_type} · {a.annual_income ? `$${Number(a.annual_income).toLocaleString()} p.a.` : '—'}
-                              {a.move_in_date ? ` · Move-in: ${new Date(a.move_in_date).toLocaleDateString('en-AU')}` : ''}
-                            </div>
-                          </div>
-                        </div>
-                        <span className={`row-status ${statusColor(a.status)}`}>{statusLabel(a.status)}</span>
-                        <Link to={`/applications/${a.id}`} className="btn-sm-outline">Review</Link>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* ── My Applications (as tenant) ── */}
-            {tab === 'My Applications' && (
-              <section className="dash-section">
-                <div className="section-head">
-                  <h2>My Rental Applications</h2>
-                </div>
-
-                {tabLoading ? <p>Loading…</p> : myApplications.length === 0 ? (
-                  <p className="dash-empty">You haven't applied for any rentals yet.</p>
-                ) : (
-                  <div className="listings-table">
-                    {myApplications.map(a => (
-                      <div key={a.id} className="listing-row">
-                        <div className="listing-row-info" style={{ flex: 1 }}>
-                          <div>
-                            <div className="listing-row-title">{a.listing_title}</div>
-                            <div className="listing-row-sub">
-                              {a.listing_suburb} · ${Number(a.listing_price).toLocaleString()}/wk
-                              {a.landlord_name ? ` · ${a.landlord_name}` : ''}
-                            </div>
-                          </div>
-                        </div>
-                        <span className={`row-status ${statusColor(a.status)}`}>{statusLabel(a.status)}</span>
-                        {a.landlord_notes && (
-                          <span className="dash-sub" style={{ maxWidth: 200 }}>{a.landlord_notes}</span>
-                        )}
                       </div>
                     ))}
                   </div>

@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api'
-import { getSession } from '../auth'
+import { getSession, loginPath } from '../auth'
+import { SUPPORT_EMAIL } from '../siteConfig'
 import './Support.css'
 
 const TICKET_TYPES = [
   { value: 'general', label: 'General enquiry' },
   { value: 'listing', label: 'Listing issue' },
   { value: 'account', label: 'Account problem' },
-  { value: 'payment', label: 'Payment issue' },
   { value: 'dispute', label: 'Transaction dispute' },
   { value: 'abuse', label: 'Report user/content' },
   { value: 'verification', label: 'Identity verification' },
@@ -77,6 +78,12 @@ export default function Support() {
               </div>
             )}
 
+            {!session ? (
+              <>
+                <p className="support-note">Log in first, so we can see your account and reply to you. Can&apos;t log in? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
+                <Link className="btn btn-primary btn-block" to={loginPath('/support')}>Log in to submit a ticket</Link>
+              </>
+            ) : (
             <form onSubmit={handleSubmit}>
               <label>
                 Type
@@ -91,6 +98,7 @@ export default function Support() {
                   value={form.subject}
                   onChange={e => setForm(f => ({ ...f, subject: e.target.value }))}
                   placeholder="Briefly describe your issue"
+                  maxLength={255}
                   required
                 />
               </label>
@@ -107,12 +115,11 @@ export default function Support() {
 
               {error && <p className="support-error">{error}</p>}
 
-              {!session && <p className="support-note">You need to be logged in to submit a support ticket.</p>}
-
-              <button type="submit" className="support-btn" disabled={submitting || !session}>
+              <button type="submit" className="support-btn" disabled={submitting}>
                 {submitting ? 'Submitting…' : 'Submit ticket'}
               </button>
             </form>
+            )}
           </div>
 
           {/* My tickets + FAQ */}
@@ -171,11 +178,9 @@ function FaqItem({ q, a }) {
 }
 
 const FAQS = [
-  { q: 'How do I list my property?', a: 'Log in, click "Sell" in the nav, and follow the 4-step listing wizard. Your listing goes live instantly once published.' },
-  { q: 'Are there any listing fees?', a: 'Houzeey is free to list during our launch phase. We may introduce optional premium features in the future.' },
+  { q: 'How do I list my property?', a: 'Log in, click "Sell" in the nav, and follow the steps. Your solicitor or conveyancer then reviews the details before your listing goes live.' },
+  { q: 'Are there any listing fees?', a: 'Houzeey is free for owners. There are no listing fees or paid upgrades.' },
   { q: 'How does the offer process work?', a: 'Buyers submit a structured offer through the platform. Sellers can accept, reject, or counter. All activity is logged with timestamps.' },
-  { q: 'How do I verify my identity?', a: 'Go to Dashboard → Verify Identity. Upload a photo ID and an optional selfie. Our team reviews and approves within 1 business day.' },
-  { q: 'What happens after a rental application is approved?', a: 'The landlord marks your application approved, then you can proceed to sign the lease and arrange a bond through the platform.' },
+  { q: 'How do I verify my identity?', a: 'Click your name at the top of the page (on a phone, open the menu and tap "My account"), then choose "Verify Identity". Upload a photo or PDF of your ID and an optional selfie. Our team usually reviews it within 1–2 business days.' },
   { q: 'How do I report a suspicious listing or user?', a: 'Use this support form and select "Report user/content" as the ticket type. Include as much detail as possible.' },
-  { q: 'Can I use Houzeey as a buyer\'s agent?', a: 'Yes. Register with the "Buyer Agent" role and you\'ll get access to the buyer agent portal to manage client searches and offers.' },
 ]

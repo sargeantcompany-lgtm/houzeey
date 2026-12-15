@@ -344,3 +344,5 @@
 .profile-page .pf-danger-text { color: #6b7280; font-size: 0.9rem; margin: 0 0 12px; }
 .profile-page .btn-delete-account { background: #dc2626; color: #fff; border: 0; border-radius: 8px; padding: 12px 20px; font-weight: 700; cursor: pointer; }
 .profile-page .btn-delete-account:disabled { opacity: 0.6; cursor: default; }
+
+.pf-field-error { color: var(--alert); font-weight: 600; }
