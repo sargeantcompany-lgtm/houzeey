@@ -24,6 +24,7 @@ import supportRoutes from './routes/support.js'
 import solicitorReviewRoutes from './routes/solicitorReviews.js'
 import videoRoutes from './routes/videos.js'
 import socialRoutes from './routes/social.js'
+import { checkEmailConnection } from './email.js'
 import { runMigrations } from './migrations.js'
 import { createDownloadUrl } from './services/videoStorage.js'
 import { isValidImageSignature } from './services/imageStorage.js'
@@ -509,6 +510,7 @@ initDb()
   .then(() => {
     app.listen(PORT, () => {
       console.log(`Houzeey API running on port ${PORT}`)
+      checkEmailConnection()
     })
   })
   .catch(err => {

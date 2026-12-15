@@ -1,30 +1,13 @@
 import { Router } from 'express'
-import nodemailer from 'nodemailer'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
-import { isEmailConfigured } from '../email.js'
+import { EMAIL_FROM, getTransport, isEmailConfigured } from '../email.js'
 
 const router = Router()
 
 function requireAdmin(req, res, next) {
   if (!req.user?.is_admin) return res.status(403).json({ error: 'Admin access required' })
   next()
-}
-
-function getTransporter() {
-  if (!isEmailConfigured()) {
-    throw new Error('Email delivery is unavailable because SMTP is not configured.')
-  }
-
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port: parseInt(process.env.SMTP_PORT) || 587,
-    secure: false,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  })
 }
 
 // GET /api/marketing/contacts — list contacts
@@ -177,7 +160,7 @@ router.post('/campaigns/:id/send', requireAuth, requireAdmin, async (req, res) =
     // Send emails async (don't block the response)
     res.json({ message: `Sending to ${contacts.rows.length} contacts...`, total: contacts.rows.length })
 
-    const transporter = getTransporter()
+    const transporter = getTransport()
     let sent = 0
     let failed = 0
 
@@ -188,7 +171,7 @@ router.post('/campaigns/:id/send', requireAuth, requireAdmin, async (req, res) =
           .replace(/{{email}}/g, contact.email)
 
         await transporter.sendMail({
-          from: `"Houzeey" <${process.env.SMTP_USER}>`,
+          from: EMAIL_FROM,
           to: contact.email,
           subject: campaign.subject,
           html: `

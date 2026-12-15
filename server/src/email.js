@@ -1,10 +1,12 @@
 import nodemailer from 'nodemailer'
 
+export const EMAIL_FROM = process.env.SMTP_FROM || '"Houzeey" <hello@houzeey.com>'
+
 export function isEmailConfigured() {
   return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)
 }
 
-function getTransport() {
+export function getTransport() {
   if (!isEmailConfigured()) {
     throw new Error('Email delivery is unavailable because SMTP is not configured.')
   }
@@ -13,11 +15,31 @@ function getTransport() {
     host: process.env.SMTP_HOST,
     port: parseInt(process.env.SMTP_PORT || '587'),
     secure: process.env.SMTP_SECURE === 'true',
+    // Fail quickly if the host blocks mail ports, instead of hanging for two minutes.
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
     },
   })
+}
+
+// Logged at startup so a bad password or a blocked port shows up straight away.
+export async function checkEmailConnection() {
+  if (!isEmailConfigured()) {
+    console.warn('[email] NOT CONFIGURED: set SMTP_HOST, SMTP_USER and SMTP_PASS.')
+    return
+  }
+  try {
+    await getTransport().verify()
+    console.log(`[email] Ready: sending as ${process.env.SMTP_USER}`)
+  } catch (err) {
+    const hint = err.code === 'EAUTH'
+      ? 'The login was refused. Check SMTP_USER and the Google app password in SMTP_PASS.'
+      : 'Could not reach the mail server. Railway only allows SMTP on the Pro plan and above.'
+    console.error(`[email] NOT WORKING (${err.code || err.message}). ${hint}`)
+  }
 }
 
 export async function sendEmail({ to, subject, html, text }) {
@@ -31,7 +53,7 @@ export async function sendEmail({ to, subject, html, text }) {
   const transport = getTransport()
 
   await transport.sendMail({
-    from: process.env.SMTP_FROM || `"Houzeey" <no-reply@houzeey.com>`,
+    from: EMAIL_FROM,
     to,
     subject,
     html,
