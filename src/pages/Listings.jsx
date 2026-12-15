@@ -3,7 +3,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Icon, ListingCard, STATES, money, toggleSave, useSaved } from '../craft/ui'
 
-const PRICES = [200000, 300000, 400000, 500000, 600000, 700000, 800000, 900000, 1000000, 1250000, 1500000, 2000000, 3000000, 5000000]
+const PRICES = [200000, 300000, 400000, 500000, 600000, 700000, 800000, 900000, 1000000, 1250000, 1500000, 2000000, 3000000, 5000000, 7500000, 10000000, 15000000]
+// The top price is open-ended: as a maximum it means no limit.
+const TOP_PRICE = PRICES[PRICES.length - 1]
+const priceOptions = PRICES.map(p => <option key={p} value={p}>{money(p)}{p === TOP_PRICE ? '+' : ''}</option>)
 const PAGE = 12
 
 export default function Listings() {
@@ -29,6 +32,7 @@ export default function Listings() {
     else if (query) p.suburb = query
     if (state) p.state = state
     for (const key of ['property_type', 'beds', 'min_price', 'max_price']) if (params.get(key)) p[key] = params.get(key)
+    if (Number(p.max_price) >= TOP_PRICE) delete p.max_price
     return p
   }
 
@@ -73,6 +77,7 @@ export default function Listings() {
 
   const stateName = STATES.find(s => s.code === (state || q.toUpperCase()))?.name
   const where = stateName || q
+  const filtered = ['q', 'state', 'property_type', 'beds', 'min_price', 'max_price'].some(key => params.get(key))
   const title = where ? `Homes for sale in ${where}` : 'Properties for sale by owner'
 
   return (
@@ -82,7 +87,7 @@ export default function Listings() {
           <form key={params.toString()} className={`filters ${showMore ? 'show-more' : ''}`} role="search" autoComplete="off" onSubmit={submit}>
             <div className="search-input-wrap filters-query">
               <Icon.search />
-              <input name="q" type="search" defaultValue={q} placeholder="Suburb, postcode or state" aria-label="Suburb, postcode or state" />
+              <input name="q" type="search" defaultValue={q} placeholder="Suburb, postcode or state" maxLength={100} aria-label="Suburb, postcode or state" />
             </div>
             <button type="button" className="btn btn-outline filters-toggle" aria-expanded={showMore} aria-controls="filterMore" onClick={() => setShowMore(s => !s)}>
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
@@ -96,10 +101,10 @@ export default function Listings() {
                 </select>
               </label>
               <label className="field field-inline"><span>Min price</span>
-                <select name="min_price" defaultValue={params.get('min_price') || ''}><option value="">Any</option>{PRICES.map(p => <option key={p} value={p}>{money(p)}</option>)}</select>
+                <select name="min_price" defaultValue={params.get('min_price') || ''}><option value="">Any</option>{priceOptions}</select>
               </label>
               <label className="field field-inline"><span>Max price</span>
-                <select name="max_price" defaultValue={params.get('max_price') || ''}><option value="">Any</option>{PRICES.map(p => <option key={p} value={p}>{money(p)}</option>)}</select>
+                <select name="max_price" defaultValue={params.get('max_price') || ''}><option value="">Any</option>{priceOptions}</select>
               </label>
               <label className="field field-inline"><span>Bedrooms</span>
                 <select name="beds" defaultValue={params.get('beds') || ''}><option value="">Any</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}+</option>)}</select>
@@ -129,7 +134,14 @@ export default function Listings() {
           <div className="result-grid">
             {listings.map(l => <ListingCard key={l.id} listing={l} saved={saved.has(l.id)} onToggleSave={id => toggleSave(id, navigate)} />)}
           </div>
-          {!loading && !listings.length && !error && (
+          {!loading && !listings.length && !error && !filtered && (
+            <div className="empty">
+              <h2>No homes listed yet. Be the first</h2>
+              <p>List your home for free and deal with buyers directly.</p>
+              <Link className="btn btn-primary" to="/sell">Post your property</Link>
+            </div>
+          )}
+          {!loading && !listings.length && !error && filtered && (
             <div className="empty">
               <h2>No properties match</h2>
               <p>Try a nearby suburb, a wider price range or fewer filters.</p>
