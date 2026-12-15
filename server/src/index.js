@@ -506,7 +506,24 @@ app.use((err, _, res, __) => {
   res.status(err.status || 500).json({ error: err.message || 'Internal server error' })
 })
 
-initDb()
+// After a deploy or restart the database can take a while to become reachable.
+// Keep trying for up to 90 seconds instead of crashing on the first attempt.
+async function waitForDatabase() {
+  const deadline = Date.now() + 90_000
+  for (;;) {
+    try {
+      await pool.query('SELECT 1')
+      return
+    } catch (err) {
+      if (Date.now() > deadline) throw err
+      console.warn(`Database not reachable yet (${err.code || err.message}). Retrying…`)
+      await new Promise(resolve => setTimeout(resolve, 3000))
+    }
+  }
+}
+
+waitForDatabase()
+  .then(initDb)
   .then(() => {
     app.listen(PORT, () => {
       console.log(`Houzeey API running on port ${PORT}`)
