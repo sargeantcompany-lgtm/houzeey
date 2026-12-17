@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import FriendlyNotFound from '../components/FriendlyNotFound'
 import { getSession, isLoggedIn, loginPath } from '../auth'
-import { isLiveNow, liveWhen } from '../craft/Post'
+import { isLiveNow, liveWhen, useWatchTracker } from '../craft/Post'
 import { Avatar, FeatureLine, HouseArt, Icon, fullAddress, hueFor, money, priceText, shareListing, statusLabel, toast, toggleSave, useSaved } from '../craft/ui'
 
 function addDays(days) {
@@ -129,6 +129,8 @@ export default function ListingDetail() {
   const [msgError, setMsgError] = useState('')
   const [interested, setInterested] = useState(false)
   const [interestBusy, setInterestBusy] = useState(false)
+  const markWatched = useCallback(() => setListing(l => (l ? { ...l, video_watched: true } : l)), [])
+  const watched = useWatchTracker(listing || {}, markWatched)
 
   useEffect(() => {
     let live = true
@@ -222,7 +224,7 @@ export default function ListingDetail() {
 
       <div className="gallery">
         <div className="gallery-main">
-          {cur?.video && <div className="gallery-video"><video src={cur.video.url} poster={cur.video.thumbnailUrl} controls playsInline /></div>}
+          {cur?.video && <div className="gallery-video"><video src={cur.video.url} poster={cur.video.thumbnailUrl} controls playsInline onTimeUpdate={watched} /></div>}
           {cur?.img && <img src={cur.img} alt={`Photo ${slide + 1} of ${fullAddress(listing)}`} />}
           {cur?.art != null && <HouseArt hue={(hueFor(listing.id) + cur.art) % 360} type={listing.property_type} />}
         </div>
@@ -292,6 +294,7 @@ export default function ListingDetail() {
 
           <section className="panel">
             <h2>Inspection times</h2>
+            {slots.length > 0 && listing.video && !isOwner && !listing.video_watched && <p className="muted">Watch the video tour above before you book an inspection.</p>}
             {slots.length ? (
               <ul className="inspect-list">
                 {slots.map(s => (

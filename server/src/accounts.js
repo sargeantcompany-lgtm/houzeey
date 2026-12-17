@@ -15,7 +15,14 @@ export async function findUserByEmail(email, fields) {
   return (await pool.query(`SELECT ${fields} FROM users WHERE email = $1`, [legacy])).rows[0] || null
 }
 
-const PROFILE_FIELDS = 'id, name, email, role, verified, avatar_url, is_admin, phone, bio, trust_score, created_at'
+const PROFILE_FIELDS = 'id, name, email, role, verified, avatar_url, is_admin, phone, bio, trust_score, created_at, buyer_finance, buyer_settle, buyer_sell_first'
+
+// What a seller sees about a buyer who is interested in, inspects or offers on their home.
+// Never email or phone: those stay private until the buyer shares them.
+export const buyerCard = u => `${u}.verified AS buyer_verified, ${u}.bio AS buyer_bio, ${u}.buyer_finance, ${u}.buyer_settle, ${u}.buyer_sell_first`
+
+export const BUYER_FINANCE = ['cash', 'pre_approved', 'arranging']
+export const BUYER_SETTLE = ['30', '60', '90']
 export const NAME_MAX = 80
 export const BIO_MAX = 1000
 
@@ -27,7 +34,7 @@ function cleanPhone(value) {
 
 // Updates name, phone, bio and avatar only. Role, admin, verified and trust score can
 // never be set from here. Leaving a field out keeps it; an empty phone or bio clears it.
-export async function updateProfile(userId, { name, phone, bio }, avatarUrl = null) {
+export async function updateProfile(userId, { name, phone, bio, buyer_finance: finance, buyer_settle: settle, buyer_sell_first: sellFirst }, avatarUrl = null) {
   const values = {}
   if (name !== undefined) {
     values.name = String(name).trim()
@@ -44,6 +51,19 @@ export async function updateProfile(userId, { name, phone, bio }, avatarUrl = nu
   if (bio !== undefined) {
     values.bio = String(bio ?? '').trim() || null
     if (values.bio?.length > BIO_MAX) return { error: `Keep your bio under ${BIO_MAX} characters.`, field: 'bio' }
+  }
+  if (finance !== undefined) {
+    values.buyer_finance = finance === '' || finance === null ? null : String(finance)
+    if (values.buyer_finance && !BUYER_FINANCE.includes(values.buyer_finance)) return { error: 'Choose how you are paying.', field: 'buyer_finance' }
+  }
+  if (settle !== undefined) {
+    values.buyer_settle = settle === '' || settle === null ? null : String(settle)
+    if (values.buyer_settle && !BUYER_SETTLE.includes(values.buyer_settle)) return { error: 'Choose when you could settle.', field: 'buyer_settle' }
+  }
+  if (sellFirst !== undefined) {
+    const v = String(sellFirst)
+    if (!['', 'null', 'true', 'false'].includes(v)) return { error: 'Choose yes or no.', field: 'buyer_sell_first' }
+    values.buyer_sell_first = v === 'true' ? true : v === 'false' ? false : null
   }
   if (avatarUrl) values.avatar_url = avatarUrl
 

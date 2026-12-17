@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
+import BuyerProfile from '../components/BuyerProfile'
 import { downloadLetter } from '../downloadLetter'
 import { Cover, money, priceText, toast } from '../craft/ui'
 
@@ -225,6 +226,7 @@ function OfferCard({ offer, tab, focus, onChanged }) {
         </div>
         <div className="offer-current"><span className="muted">{offer.status === 'accepted' ? 'Agreed price' : 'On the table'}</span><strong>{money(offer.offer_price)}</strong><small>{termsText(offer)}</small></div>
       </div>
+      {tab === 'selling' && <div className="offer-buyer"><strong>About the buyer</strong><BuyerProfile buyer={offer} /></div>}
       <ol className="timeline" aria-label="Negotiation history">
         {(offer.history || []).map((h, i) => {
           const mine = h.made_by_role === mySide

@@ -4,6 +4,7 @@ import { requireAuth, optionalAuth } from '../middleware/auth.js'
 import { checkIds } from '../middleware/ids.js'
 import { createPlaybackUrls, isBucketConfigured } from '../services/videoStorage.js'
 import { notifyAndEmail } from '../notify.js'
+import { buyerCard } from '../accounts.js'
 
 // Social layer for the Craft-style feed: posts, likes, comments, interest and live open homes.
 const router = Router()
@@ -246,7 +247,7 @@ router.get('/listings/:id/interested', requireAuth, async (req, res) => {
     if (!owner.rowCount) return res.status(404).json({ error: 'Listing not found' })
     // Name only: buyers' email and phone stay private, the owner replies through Messages.
     const result = await pool.query(`
-      SELECT li.user_id, u.name, li.created_at
+      SELECT li.user_id, u.name, li.created_at, ${buyerCard('u')}
       FROM listing_interest li JOIN users u ON u.id = li.user_id
       WHERE li.listing_id = $1 AND li.withdrawn_at IS NULL
       ORDER BY li.created_at DESC
@@ -255,6 +256,34 @@ router.get('/listings/:id/interested', requireAuth, async (req, res) => {
   } catch (error) {
     console.error(error)
     res.status(500).json({ error: 'Could not load interested buyers.' })
+  }
+})
+
+// ---------- Video tour watched ----------
+
+// True when the listing has a playable video tour this buyer hasn't watched yet.
+export async function mustWatchVideo(listingId, userId) {
+  if (!isBucketConfigured()) return false
+  const result = await pool.query(`
+    SELECT EXISTS (SELECT 1 FROM videos WHERE listing_id = $1 AND status = 'ready') AS has_video,
+           EXISTS (SELECT 1 FROM listing_video_views WHERE listing_id = $1 AND user_id = $2) AS watched
+  `, [listingId, userId])
+  const { has_video: hasVideo, watched } = result.rows[0]
+  return hasVideo && !watched
+}
+
+// POST /api/social/listings/:id/watched — the buyer watched (most of) the video tour
+router.post('/listings/:id/watched', requireAuth, async (req, res) => {
+  try {
+    if (!(await assertVisible(req.params.id, req.user.id))) return res.status(404).json({ error: 'Listing not found' })
+    await pool.query(
+      'INSERT INTO listing_video_views (listing_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+      [req.params.id, req.user.id]
+    )
+    res.json({ watched: true })
+  } catch (error) {
+    console.error(error)
+    res.status(500).json({ error: 'Could not save that you watched the video.' })
   }
 })
 

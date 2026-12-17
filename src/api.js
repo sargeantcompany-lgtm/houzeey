@@ -141,6 +141,7 @@ export const api = {
     interest: (id) => post(`/api/social/listings/${id}/interest`, {}),
     uninterest: (id) => del(`/api/social/listings/${id}/interest`),
     interested: (id) => get(`/api/social/listings/${id}/interested`),
+    watched: (id) => post(`/api/social/listings/${id}/watched`, {}),
     addLive: (id, data) => post(`/api/social/listings/${id}/live`, data),
     removeLive: (id, liveId) => del(`/api/social/listings/${id}/live/${liveId}`),
   },

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { InterestButton, canOffer, liveWhen, useAutoplay, useLike } from '../craft/Post'
+import { InterestButton, canOffer, liveWhen, useAutoplay, useLike, useWatchTracker } from '../craft/Post'
 import { Avatar, HouseArt, Icon, fullAddress, hueFor, listingImages, priceText, shareListing, toggleSave, useSaved } from '../craft/ui'
 
 function Reel({ post, saved }) {
@@ -12,6 +12,7 @@ function Reel({ post, saved }) {
   const [frame, setFrame] = useState(0)
   const [active, setActive] = useState(false)
   const { liked, count, setLike } = useLike(post)
+  const watched = useWatchTracker(post)
   useAutoplay(videoRef)
   const imgs = listingImages(post)
   const frames = imgs.length ? imgs : [0, 40, 80]
@@ -35,7 +36,7 @@ function Reel({ post, saved }) {
     <section className="reel" ref={ref} aria-label={fullAddress(post)}>
       <div className="reel-media" onDoubleClick={() => setLike(true)}>
         {post.video
-          ? <div className="has-video"><video ref={videoRef} src={post.video.url} poster={post.video.thumbnailUrl} muted={muted} loop playsInline preload="metadata" /></div>
+          ? <div className="has-video"><video ref={videoRef} src={post.video.url} poster={post.video.thumbnailUrl} muted={muted} loop playsInline preload="metadata" onTimeUpdate={watched} /></div>
           : <div className="kb-wrap">{frames.map((f, i) => (
             <div key={i} className={`kb ${i === frame ? 'is-on' : ''}`}>
               {typeof f === 'string' ? <img src={f} alt="" /> : <HouseArt hue={(hueFor(post.id) + f) % 360} type={post.property_type} />}

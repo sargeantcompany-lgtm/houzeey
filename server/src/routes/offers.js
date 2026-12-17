@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import pool from '../db.js'
+import { buyerCard } from '../accounts.js'
 import { sendEmail } from '../email.js'
 import { notify, notifyAndEmail } from '../notify.js'
 import { requireAuth } from '../middleware/auth.js'
@@ -51,7 +52,7 @@ router.get('/received', requireAuth, async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT o.*, l.title AS listing_title, l.address AS listing_address,
-             u.name AS buyer_name, u.email AS buyer_email,
+             u.name AS buyer_name, u.email AS buyer_email, ${buyerCard('u')},
              l.suburb AS listing_suburb, l.state AS listing_state, l.postcode AS listing_postcode,
              l.price AS listing_price, l.price_display AS listing_price_display, l.status AS listing_status,
              (SELECT url FROM listing_images WHERE listing_id = l.id AND NOT is_private ORDER BY display_order LIMIT 1) AS listing_image,

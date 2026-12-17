@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { api } from '../api'
 import { Cover, FeatureLine, priceText, timeAgo, toast } from '../craft/ui'
+import BuyerProfile from '../components/BuyerProfile'
 
 const STATUS = {
   pending_review: ['Awaiting solicitor review', 'is-wait'],
@@ -57,6 +58,7 @@ function InterestedBuyers({ listing }) {
               ? <Link className="btn btn-outline btn-sm" to="/messages">Sent · open Messages</Link>
               : writing !== b.user_id && <button className="btn btn-outline btn-sm" onClick={() => startWriting(b)}>Message</button>}
           </div>
+          <BuyerProfile buyer={b} />
           {writing === b.user_id && (
             <form onSubmit={e => send(e, b)}>
               <textarea rows={3} value={text} onChange={e => setText(e.target.value)} aria-label={`Message to ${b.name}`} maxLength={2000} />

@@ -346,3 +346,5 @@
 .profile-page .btn-delete-account:disabled { opacity: 0.6; cursor: default; }
 
 .pf-field-error { color: var(--alert); font-weight: 600; }
+
+.pf-help { margin: -8px 0 14px; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; }

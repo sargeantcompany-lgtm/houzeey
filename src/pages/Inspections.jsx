@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useCallback, useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { getSession, loginPath } from '../auth'
 import FriendlyNotFound from '../components/FriendlyNotFound'
+import BuyerProfile from '../components/BuyerProfile'
+import { useWatchTracker } from '../craft/Post'
 import './Inspections.css'
 
 function formatDt(dt) {
@@ -30,7 +32,11 @@ export default function Inspections() {
   const [liveForm, setLiveForm] = useState({ when: '', url: '' })
   const [liveBusy, setLiveBusy] = useState(false)
 
+  const [booked, setBooked] = useState([])
   const isOwner = listing && userId === listing.user_id
+  const markWatched = useCallback(() => setListing(l => (l ? { ...l, video_watched: true } : l)), [])
+  const watched = useWatchTracker(listing || {}, markWatched)
+  const mustWatch = !!(listing?.video && !isOwner && !listing.video_watched)
 
   useEffect(() => {
     let current = true
@@ -47,6 +53,7 @@ export default function Inspections() {
         if (!current) return
         setListing(l)
         setLive(l.live_open_homes || [])
+        if (userId && l.user_id === userId) api.inspections.forListing(listingId).then(b => current && setBooked(b)).catch(() => {})
         setSlots(s)
         if (mine) setMyInspections(mine)
       })
@@ -114,6 +121,7 @@ export default function Inspections() {
       setSlots(prev => prev.filter(s => s.id !== slotId))
       setSuccess('Inspection booked! You\'ll see it in your dashboard.')
     } catch (err) {
+      if (err.message?.includes('video tour')) setListing(l => ({ ...l, video_watched: false }))
       setError(err.message)
     } finally {
       setBooking(null)
@@ -169,6 +177,33 @@ export default function Inspections() {
           </div>
         )}
 
+        {/* Owner: who is coming, with their buyer profile */}
+        {isOwner && (
+          <div className="insp-section">
+            <h2>Booked Inspections</h2>
+            {booked.length === 0 ? <p className="empty-text">No bookings yet.</p> : (
+              <div className="my-inspections">
+                {booked.map(b => (
+                  <div key={b.id} className="my-insp-card" style={{ display: 'block' }}>
+                    <div className="insp-dt">{formatDt(b.datetime)}</div>
+                    <div className="insp-address"><strong>{b.booker_name}</strong></div>
+                    <BuyerProfile buyer={b} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Buyers watch the video tour before booking */}
+        {mustWatch && (
+          <div className="watch-first" id="watch">
+            <strong>Watch the video tour first</strong>
+            <p className="empty-text" style={{ textAlign: 'left', margin: '4px 0 0' }}>The owner asks every buyer to watch the video before booking, so inspections are for people who already like the home. Booking opens once you&apos;ve watched it.</p>
+            <video src={listing.video.url} poster={listing.video.thumbnailUrl} controls playsInline onTimeUpdate={watched} />
+          </div>
+        )}
+
         {/* Owner: live (online) open homes */}
         {isOwner && (
           <div className="insp-section">
@@ -213,9 +248,9 @@ export default function Inspections() {
                     <button
                       className="btn-primary-sm"
                       onClick={() => handleBook(slot.id)}
-                      disabled={booking === slot.id}
+                      disabled={booking === slot.id || mustWatch}
                     >
-                      {booking === slot.id ? 'Booking…' : 'Book Inspection'}
+                      {mustWatch ? 'Watch the video first' : booking === slot.id ? 'Booking…' : 'Book Inspection'}
                     </button>
                   )}
                   {!userId && (

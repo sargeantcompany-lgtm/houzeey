@@ -90,7 +90,7 @@ router.post('/logout', requireAuth, async (req, res) => {
 router.get('/me', requireAuth, async (req, res) => {
   try {
     const result = await pool.query(
-      'SELECT id, name, email, role, verified, avatar_url, is_admin, phone, bio, trust_score, created_at FROM users WHERE id = $1',
+      'SELECT id, name, email, role, verified, avatar_url, is_admin, phone, bio, trust_score, created_at, buyer_finance, buyer_settle, buyer_sell_first FROM users WHERE id = $1',
       [req.user.id]
     )
     if (result.rows.length === 0) return res.status(404).json({ error: 'User not found' })
@@ -106,6 +106,7 @@ router.put('/me', requireAuth, async (req, res) => {
   try {
     const { user, error, field } = await updateProfile(req.user.id, {
       name: req.body.name, phone: req.body.phone, bio: req.body.bio,
+      buyer_finance: req.body.buyer_finance, buyer_settle: req.body.buyer_settle, buyer_sell_first: req.body.buyer_sell_first,
     })
     if (error) return res.status(400).json({ error, errors: [{ field, message: error }] })
     res.json(user)

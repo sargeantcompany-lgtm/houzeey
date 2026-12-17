@@ -3,7 +3,8 @@ import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
 import { checkIds } from '../middleware/ids.js'
 import { notifyAndEmail } from '../notify.js'
-import { localTime } from './social.js'
+import { localTime, mustWatchVideo } from './social.js'
+import { buyerCard } from '../accounts.js'
 
 const router = Router()
 checkIds(router, 'listingId', 'slotId', 'id')
@@ -31,7 +32,7 @@ router.get('/listing/:listingId', requireAuth, async (req, res) => {
     if (listing.rows[0].user_id !== req.user.id) return res.status(403).json({ error: 'Not your listing' })
 
     const result = await pool.query(`
-      SELECT i.*, u.name AS booker_name, u.email AS booker_email, u.phone AS booker_phone
+      SELECT i.*, u.name AS booker_name, u.email AS booker_email, u.phone AS booker_phone, ${buyerCard('u')}
       FROM inspections i
       JOIN users u ON i.booker_id = u.id
       WHERE i.listing_id = $1
@@ -138,6 +139,11 @@ router.post('/book/:slotId', requireAuth, async (req, res) => {
     if (ownerId === req.user.id) {
       await client.query('ROLLBACK')
       return res.status(400).json({ error: 'Cannot book your own listing inspection' })
+    }
+
+    if (await mustWatchVideo(s.listing_id, req.user.id)) {
+      await client.query('ROLLBACK')
+      return res.status(403).json({ error: 'Watch the video tour of this home before booking an inspection.', code: 'watch_video' })
     }
 
     await client.query('UPDATE inspection_slots SET is_booked = TRUE WHERE id = $1', [s.id])

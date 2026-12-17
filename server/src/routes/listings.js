@@ -219,6 +219,9 @@ router.get('/:id', optionalAuth, async (req, res) => {
     }
 
     listing.live_open_homes = await liveOpenHomes(listing.id, !!req.user)
+    listing.video_watched = req.user
+      ? (await pool.query('SELECT 1 FROM listing_video_views WHERE listing_id = $1 AND user_id = $2', [listing.id, req.user.id])).rowCount > 0
+      : false
     listing.interested = req.user
       ? (await pool.query(
         'SELECT 1 FROM listing_interest WHERE listing_id = $1 AND user_id = $2 AND withdrawn_at IS NULL',

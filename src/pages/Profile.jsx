@@ -22,7 +22,7 @@ export default function Profile() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [tab, setTab] = useState('profile')
-  const [form, setForm] = useState({ name: '', phone: '', bio: '' })
+  const [form, setForm] = useState({ name: '', phone: '', bio: '', buyer_finance: '', buyer_settle: '', buyer_sell_first: '' })
   const [pwForm, setPwForm] = useState({ current_password: '', new_password: '', confirm: '' })
   const [avatarPreview, setAvatarPreview] = useState(null)
   const [avatarFile, setAvatarFile] = useState(null)
@@ -39,7 +39,11 @@ export default function Profile() {
       api.reviews.get(session?.id),
     ]).then(([user, rev]) => {
       setProfile(user)
-      setForm({ name: user.name || '', phone: user.phone || '', bio: user.bio || '' })
+      setForm({
+        name: user.name || '', phone: user.phone || '', bio: user.bio || '',
+        buyer_finance: user.buyer_finance || '', buyer_settle: user.buyer_settle || '',
+        buyer_sell_first: user.buyer_sell_first == null ? '' : String(user.buyer_sell_first),
+      })
       setReviews(rev)
       setLoading(false)
     }).catch(() => setLoading(false))
@@ -63,10 +67,13 @@ export default function Profile() {
         fd.append('name', form.name)
         fd.append('phone', form.phone)
         fd.append('bio', form.bio)
+        fd.append('buyer_finance', form.buyer_finance)
+        fd.append('buyer_settle', form.buyer_settle)
+        fd.append('buyer_sell_first', form.buyer_sell_first)
         fd.append('avatar', avatarFile)
         updated = await api.users.update(fd)
       } else {
-        updated = await api.auth.updateProfile({ name: form.name, phone: form.phone, bio: form.bio })
+        updated = await api.auth.updateProfile(form)
       }
       setProfile(updated)
       refreshSession()
@@ -189,9 +196,45 @@ export default function Profile() {
                       {fieldErrors.phone && <span className="pf-field-error" role="alert">{fieldErrors.phone}</span>}
                     </label>
                   </div>
+                </div>
+
+                <div className="pf-section">
+                  <h3>Your buyer profile</h3>
+                  <p className="pf-help">Buying a home? Sellers see these answers and your &ldquo;About you&rdquo; when you tap I&apos;m interested, book an inspection or make an offer on their home. Your email and phone stay private.</p>
+                  <div className="pf-row">
+                    <label>
+                      Finance
+                      <select value={form.buyer_finance} onChange={e => setForm(f => ({ ...f, buyer_finance: e.target.value }))}>
+                        <option value="">Choose…</option>
+                        <option value="cash">Cash</option>
+                        <option value="pre_approved">Pre-approved</option>
+                        <option value="arranging">Still arranging</option>
+                      </select>
+                      {fieldErrors.buyer_finance && <span className="pf-field-error" role="alert">{fieldErrors.buyer_finance}</span>}
+                    </label>
+                    <label>
+                      Ready to settle
+                      <select value={form.buyer_settle} onChange={e => setForm(f => ({ ...f, buyer_settle: e.target.value }))}>
+                        <option value="">Choose…</option>
+                        <option value="30">30 days</option>
+                        <option value="60">60 days</option>
+                        <option value="90">90+ days</option>
+                      </select>
+                      {fieldErrors.buyer_settle && <span className="pf-field-error" role="alert">{fieldErrors.buyer_settle}</span>}
+                    </label>
+                    <label>
+                      Need to sell your own home first?
+                      <select value={form.buyer_sell_first} onChange={e => setForm(f => ({ ...f, buyer_sell_first: e.target.value }))}>
+                        <option value="">Choose…</option>
+                        <option value="false">No</option>
+                        <option value="true">Yes</option>
+                      </select>
+                      {fieldErrors.buyer_sell_first && <span className="pf-field-error" role="alert">{fieldErrors.buyer_sell_first}</span>}
+                    </label>
+                  </div>
                   <label className="full">
-                    Bio (optional)
-                    <textarea value={form.bio} onChange={e => setForm(f => ({ ...f, bio: e.target.value }))} rows={4} maxLength={BIO_MAX} placeholder="Tell others a bit about yourself…" />
+                    About you (optional)
+                    <textarea value={form.bio} onChange={e => setForm(f => ({ ...f, bio: e.target.value }))} rows={4} maxLength={BIO_MAX} placeholder="e.g. We're a young family moving from Brisbane, looking for a home near good schools." />
                     {fieldErrors.bio && <span className="pf-field-error" role="alert">{fieldErrors.bio}</span>}
                   </label>
                 </div>

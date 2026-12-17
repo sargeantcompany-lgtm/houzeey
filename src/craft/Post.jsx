@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { getSession, isLoggedIn, loginPath } from '../auth'
@@ -39,6 +39,19 @@ export function useLike(post) {
 
 export function canOffer(l) {
   return l.status === 'active' && getSession()?.id !== l.user_id
+}
+
+// Records that a signed-in buyer watched most (80%) of a listing's video tour.
+// Inspections can only be booked after that.
+export function useWatchTracker(listing, onWatched) {
+  const sent = useRef(false)
+  return useCallback(e => {
+    const v = e.currentTarget
+    if (sent.current || listing.video_watched || !v.duration || v.currentTime / v.duration < 0.8) return
+    if (!isLoggedIn() || getSession()?.id === listing.user_id) return
+    sent.current = true
+    api.social.watched(listing.id).then(() => onWatched?.()).catch(() => { sent.current = false })
+  }, [listing.id, listing.user_id, listing.video_watched, onWatched])
 }
 
 // "I'm interested": tells the owner (once) and lets the buyer take it back.
@@ -89,6 +102,7 @@ export default function Post({ post, saved }) {
     ...(images.length ? images.map(src => ({ img: src })) : [0, 40, 80].map(d => ({ art: d }))),
   ]
   const { liked, count, setLike } = useLike(post)
+  const watched = useWatchTracker(post)
   const [slide, setSlide] = useState(0)
   const [muted, setMuted] = useState(true)
   const [showDesc, setShowDesc] = useState(false)
@@ -137,7 +151,7 @@ export default function Post({ post, saved }) {
         <div className="post-track" ref={trackRef} onScroll={e => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
           {slides.map((s, i) => (
             <div key={i} className={`slide${s.video ? ' has-video' : ''}`}>
-              {s.video && <><video ref={videoRef} src={s.video.url} poster={s.video.thumbnailUrl} muted={muted} loop playsInline preload="metadata" /><span className="video-chip">▶ Video tour</span></>}
+              {s.video && <><video ref={videoRef} src={s.video.url} poster={s.video.thumbnailUrl} muted={muted} loop playsInline preload="metadata" onTimeUpdate={watched} /><span className="video-chip">▶ Video tour</span></>}
               {s.img && <img src={s.img} alt={`Photo ${i + 1} of ${fullAddress(post)}`} loading="lazy" />}
               {s.art != null && <HouseArt hue={(hueFor(post.id) + s.art) % 360} type={post.property_type} />}
             </div>

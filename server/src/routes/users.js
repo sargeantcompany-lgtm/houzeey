@@ -63,7 +63,7 @@ router.get('/:id', async (req, res) => {
 // PUT /api/users/me — update own profile, with an optional new avatar
 router.put('/me', requireAuth, upload.single('avatar'), async (req, res) => {
   try {
-    const fields = { name: req.body.name, phone: req.body.phone, bio: req.body.bio }
+    const fields = { name: req.body.name, phone: req.body.phone, bio: req.body.bio, buyer_finance: req.body.buyer_finance, buyer_settle: req.body.buyer_settle, buyer_sell_first: req.body.buyer_sell_first }
     let result = await updateProfile(req.user.id, fields)
     if (!result.error && req.file) {
       const avatarUrl = await saveImage(pool, req, { buffer: req.file.buffer, mimetype: req.file.mimetype })
