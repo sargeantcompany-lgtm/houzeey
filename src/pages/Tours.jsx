@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { canOffer, useAutoplay, useLike } from '../craft/Post'
+import { InterestButton, canOffer, liveWhen, useAutoplay, useLike } from '../craft/Post'
 import { Avatar, HouseArt, Icon, fullAddress, hueFor, listingImages, priceText, shareListing, toggleSave, useSaved } from '../craft/ui'
 
 function Reel({ post, saved }) {
@@ -56,8 +56,11 @@ function Reel({ post, saved }) {
         <p className="reel-price">{priceText(post)}</p>
         <p className="reel-addr">{fullAddress(post)}</p>
         <p className="reel-cap">{post.title}</p>
+        {post.next_live_at && <p className="live-line"><span className="live-dot" aria-hidden="true" />Live open home · {liveWhen(post.next_live_at)}</p>}
         <div className="reel-ctas">
-          <Link className="btn btn-primary btn-sm" to={canOffer(post) ? `/listing/${post.id}?offer=1` : `/listing/${post.id}`}>{canOffer(post) ? 'Make an offer' : 'View home'}</Link>
+          {canOffer(post)
+            ? <InterestButton listing={post} className="btn btn-primary btn-sm" />
+            : <Link className="btn btn-primary btn-sm" to={`/listing/${post.id}`}>View home</Link>}
           <Link className="btn btn-glass btn-sm" to={`/listing/${post.id}`}>Details</Link>
         </div>
       </div>
@@ -95,7 +98,7 @@ export default function Tours() {
         <section className="reel reel-end">
           <div>
             <h2>Got a home to sell?</h2>
-            <p>Film a 60-second walk-through on your phone and post it here. Buyers can like, comment and make offers straight from your video.</p>
+            <p>Film a 60-second walk-through on your phone and post it here. Buyers can like, comment, tell you they’re interested and make offers straight from your video.</p>
             <Link className="btn btn-primary" to="/sell?step=media">Post your video tour</Link>
           </div>
         </section>

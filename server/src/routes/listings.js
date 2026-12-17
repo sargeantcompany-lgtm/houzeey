@@ -9,6 +9,7 @@ import { upload } from '../middleware/upload.js'
 import { saveImage } from '../services/imageStorage.js'
 import { createPlaybackUrls, isBucketConfigured } from '../services/videoStorage.js'
 import { escapeHtml, sendEmail, siteUrl } from '../email.js'
+import { liveOpenHomes } from './social.js'
 
 const router = Router()
 checkIds(router, 'id')
@@ -153,7 +154,8 @@ router.get('/my', requireAuth, async (req, res) => {
         sr.status AS solicitor_review_status,
         sr.expires_at AS solicitor_review_expires_at,
         (SELECT url FROM listing_images WHERE listing_id = l.id ORDER BY display_order LIMIT 1) AS primary_image,
-        (SELECT COUNT(*) FROM messages m JOIN conversations c ON m.conversation_id = c.id WHERE c.listing_id = l.id) AS enquiries
+        (SELECT COUNT(*) FROM messages m JOIN conversations c ON m.conversation_id = c.id WHERE c.listing_id = l.id) AS enquiries,
+        (SELECT COUNT(*)::int FROM listing_interest WHERE listing_id = l.id AND withdrawn_at IS NULL) AS interested_count
       FROM listings l
       JOIN users u ON u.id = l.user_id
       LEFT JOIN LATERAL (
@@ -215,6 +217,14 @@ router.get('/:id', optionalAuth, async (req, res) => {
         console.error('Could not sign listing video:', error.message)
       }
     }
+
+    listing.live_open_homes = await liveOpenHomes(listing.id, !!req.user)
+    listing.interested = req.user
+      ? (await pool.query(
+        'SELECT 1 FROM listing_interest WHERE listing_id = $1 AND user_id = $2 AND withdrawn_at IS NULL',
+        [listing.id, req.user.id]
+      )).rowCount > 0
+      : false
 
     // Increment views
     await pool.query('UPDATE listings SET views = views + 1 WHERE id = $1', [req.params.id])

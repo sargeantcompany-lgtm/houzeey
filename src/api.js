@@ -138,6 +138,11 @@ export const api = {
     unlike: (id) => del(`/api/social/listings/${id}/like`),
     comments: (id) => get(`/api/social/listings/${id}/comments`),
     comment: (id, body) => post(`/api/social/listings/${id}/comments`, { body }),
+    interest: (id) => post(`/api/social/listings/${id}/interest`, {}),
+    uninterest: (id) => del(`/api/social/listings/${id}/interest`),
+    interested: (id) => get(`/api/social/listings/${id}/interested`),
+    addLive: (id, data) => post(`/api/social/listings/${id}/live`, data),
+    removeLive: (id, liveId) => del(`/api/social/listings/${id}/live/${liveId}`),
   },
 
   saved: {

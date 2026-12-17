@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
-import { EMAIL_FROM, getTransport, isEmailConfigured } from '../email.js'
+import { EMAIL_FROM, getTransport } from '../email.js'
 
 const router = Router()
 

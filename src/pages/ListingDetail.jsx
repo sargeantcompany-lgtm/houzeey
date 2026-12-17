@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import FriendlyNotFound from '../components/FriendlyNotFound'
 import { getSession, isLoggedIn, loginPath } from '../auth'
+import { isLiveNow, liveWhen } from '../craft/Post'
 import { Avatar, FeatureLine, HouseArt, Icon, fullAddress, hueFor, money, priceText, shareListing, statusLabel, toast, toggleSave, useSaved } from '../craft/ui'
 
 function addDays(days) {
@@ -126,11 +127,26 @@ export default function ListingDetail() {
   const [sent, setSent] = useState(false)
   const [sending, setSending] = useState(false)
   const [msgError, setMsgError] = useState('')
+  const [interested, setInterested] = useState(false)
+  const [interestBusy, setInterestBusy] = useState(false)
 
   useEffect(() => {
     let live = true
     setListing(null); setMissing(false); setSlide(0)
-    api.listings.get(id).then(l => live && setListing(l)).catch(() => live && setMissing(true))
+    api.listings.get(id).then(l => {
+      if (!live) return
+      setListing(l)
+      setInterested(!!l.interested)
+      // Back from sign-in after tapping "I'm interested": finish what they started.
+      const url = new URL(window.location.href)
+      if (url.searchParams.get('interested') === '1') {
+        url.searchParams.delete('interested')
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+        if (isLoggedIn() && !l.interested && l.status === 'active' && getSession()?.id !== l.user_id) {
+          api.social.interest(l.id).then(() => { if (live) { setInterested(true); toast('The owner knows you’re interested') } }).catch(e => toast(e.message))
+        }
+      }
+    }).catch(() => live && setMissing(true))
     api.inspections.slots(id).then(s => live && setSlots(s)).catch(() => {})
     api.social.comments(id).then(c => live && setComments(c)).catch(() => {})
     return () => { live = false }
@@ -157,6 +173,21 @@ export default function ListingDetail() {
     const p = new URLSearchParams(params); p.set('offer', '1'); setParams(p)
   }
   const isSaved = saved.has(listing.id)
+  const liveHomes = listing.live_open_homes || []
+
+  async function setInterest(on) {
+    if (!isLoggedIn()) {
+      toast('Join or sign in so the owner knows who is interested')
+      navigate(loginPath(`/listing/${id}?interested=1`))
+      return
+    }
+    setInterestBusy(true)
+    try {
+      const r = on ? await api.social.interest(listing.id) : await api.social.uninterest(listing.id)
+      setInterested(r.interested)
+      toast(r.interested ? 'The owner knows you’re interested' : 'Interest removed')
+    } catch (err) { toast(err.message) } finally { setInterestBusy(false) }
+  }
   const cur = slides[slide] || slides[0]
 
   async function sendMessage(e) {
@@ -201,6 +232,12 @@ export default function ListingDetail() {
         </>}
         <span className="gallery-count">{slide + 1} / {slides.length}</span>
       </div>
+      {listing.video && canOffer && !interested && (
+        <div className="video-cta">
+          <p>Watched the video tour and like what you see?</p>
+          <button className="btn btn-primary btn-sm" disabled={interestBusy} onClick={() => setInterest(true)}>I&apos;m interested</button>
+        </div>
+      )}
 
       <div className="property-layout">
         <article className="property-main">
@@ -234,6 +271,25 @@ export default function ListingDetail() {
             </section>
           )}
 
+          {(liveHomes.length > 0 || isOwner) && (
+            <section className="panel" id="live">
+              <h2>Live open home</h2>
+              {liveHomes.length ? <>
+                <ul className="live-list">
+                  {liveHomes.map(lo => (
+                    <li key={lo.id}>
+                      <span className="live-dot" aria-hidden="true" /><span>{liveWhen(lo.starts_at)}</span>
+                      {lo.url
+                        ? <a className={`btn btn-sm ${isLiveNow(lo.starts_at) ? 'btn-primary' : 'btn-outline'}`} href={lo.url} target="_blank" rel="noopener noreferrer">{isLiveNow(lo.starts_at) ? 'Join now' : 'Join link'}</a>
+                        : <Link className="btn btn-outline btn-sm" to={loginPath(`/listing/${listing.id}#live`)}>Sign in to join</Link>}
+                    </li>
+                  ))}
+                </ul>
+                <p className="muted">The owner walks through the home live on video, and you can ask questions as they go. The link opens in the video app the owner chose.</p>
+              </> : <p className="muted">Show your home live on Zoom, Google Meet, YouTube, Facebook or Instagram. <Link to={`/inspections/${listing.id}`}>Add a live open home</Link></p>}
+            </section>
+          )}
+
           <section className="panel">
             <h2>Inspection times</h2>
             {slots.length ? (
@@ -243,7 +299,9 @@ export default function ListingDetail() {
                     <Link className="link-arrow" style={{ marginLeft: 'auto' }} to={`/inspections/${listing.id}`}>Book</Link></li>
                 ))}
               </ul>
-            ) : <p className="muted">No open homes scheduled. <Link to={`/inspections/${listing.id}`}>Request an inspection</Link> or message the owner.</p>}
+            ) : isOwner
+              ? <p className="muted">No inspection times yet. <Link to={`/inspections/${listing.id}`}>Add inspection times</Link></p>
+              : <p className="muted">No open homes scheduled yet. Tap &ldquo;I&apos;m interested&rdquo; or message the owner to ask for a time.</p>}
           </section>
 
           {Number(listing.price) > 0 && (
@@ -285,7 +343,14 @@ export default function ListingDetail() {
               </div>
             ) : listing.status === 'active' ? (
               <div className="offer-cta">
-                <button className="btn btn-primary btn-block btn-lg" onClick={openOffer}>Make an offer</button>
+                {interested ? (
+                  <p className="interest-note" role="status"><span>✓ The owner knows you&apos;re interested</span>
+                    <button className="linkish" disabled={interestBusy} onClick={() => setInterest(false)}>Undo</button></p>
+                ) : <>
+                  <button className="btn btn-primary btn-block btn-lg" disabled={interestBusy} onClick={() => setInterest(true)}>I&apos;m interested</button>
+                  <p className="offer-sub muted">The owner sees your name and can message you here. Your email and phone stay private.</p>
+                </>}
+                <button className={`btn btn-block ${interested ? 'btn-primary btn-lg' : 'btn-outline'}`} onClick={openOffer}>Make an offer</button>
                 <p className="offer-sub muted">Price, deposit, settlement and conditions, straight to the owner.</p>
               </div>
             ) : (

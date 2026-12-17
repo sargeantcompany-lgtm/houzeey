@@ -2,6 +2,8 @@ import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
 import { checkIds } from '../middleware/ids.js'
+import { notifyAndEmail } from '../notify.js'
+import { localTime } from './social.js'
 
 const router = Router()
 checkIds(router, 'listingId', 'slotId', 'id')
@@ -147,9 +149,25 @@ router.post('/book/:slotId', requireAuth, async (req, res) => {
 
     await client.query('COMMIT')
     res.status(201).json(result.rows[0])
+
+    // Tell the owner. The time is shown where the home is.
+    const info = (await pool.query(
+      'SELECT l.address, l.suburb, l.state, u.name FROM listings l, users u WHERE l.id = $1 AND u.id = $2',
+      [s.listing_id, req.user.id]
+    )).rows[0]
+    if (info) {
+      await notifyAndEmail(ownerId, {
+        type: 'inspection',
+        title: 'New inspection booked',
+        body: `${info.name} booked an inspection of ${info.address}, ${info.suburb} for ${localTime(s.datetime, info.state)} (${info.state} time).`,
+        link: `/inspections/${s.listing_id}`,
+        buttonText: 'See your inspections',
+      })
+    }
   } catch (err) {
-    await client.query('ROLLBACK')
     console.error(err)
+    if (res.headersSent) return
+    await client.query('ROLLBACK').catch(() => {})
     res.status(500).json({ error: 'Failed to book inspection' })
   } finally {
     client.release()

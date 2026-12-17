@@ -26,6 +26,9 @@ export default function Inspections() {
   const [booking, setBooking] = useState(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [live, setLive] = useState([])
+  const [liveForm, setLiveForm] = useState({ when: '', url: '' })
+  const [liveBusy, setLiveBusy] = useState(false)
 
   const isOwner = listing && userId === listing.user_id
 
@@ -43,6 +46,7 @@ export default function Inspections() {
       .then(([l, s, mine]) => {
         if (!current) return
         setListing(l)
+        setLive(l.live_open_homes || [])
         setSlots(s)
         if (mine) setMyInspections(mine)
       })
@@ -56,7 +60,8 @@ export default function Inspections() {
   async function handleAddSlots(e) {
     e.preventDefault()
     setError('')
-    const validSlots = newSlots.filter(s => s.trim())
+    // Send the exact moment (with the seller's time zone), not a bare local time the server would read as UTC.
+    const validSlots = newSlots.filter(s => s.trim()).map(s => new Date(s).toISOString())
     if (!validSlots.length) return setError('Please enter at least one time slot')
 
     setAdding(true)
@@ -69,6 +74,35 @@ export default function Inspections() {
       setError(err.message)
     } finally {
       setAdding(false)
+    }
+  }
+
+  async function handleAddLive(e) {
+    e.preventDefault()
+    setError(''); setSuccess('')
+    if (!liveForm.when) return setError('Choose the date and time of your live open home.')
+    if (!liveForm.url.trim()) return setError('Paste the link buyers will use to join.')
+    setLiveBusy(true)
+    try {
+      const added = await api.social.addLive(listingId, { starts_at: new Date(liveForm.when).toISOString(), url: liveForm.url.trim() })
+      setLive(prev => [...prev, added].sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at)))
+      setLiveForm({ when: '', url: '' })
+      setSuccess('Live open home added. Interested buyers have been told.')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLiveBusy(false)
+    }
+  }
+
+  async function handleRemoveLive(liveId) {
+    setError(''); setSuccess('')
+    try {
+      await api.social.removeLive(listingId, liveId)
+      setLive(prev => prev.filter(l => l.id !== liveId))
+      setSuccess('Live open home removed')
+    } catch (err) {
+      setError(err.message)
     }
   }
 
@@ -131,6 +165,36 @@ export default function Inspections() {
               ))}
               <button type="button" className="btn-outline-sm" onClick={() => setNewSlots(prev => [...prev, ''])}>+ Add another slot</button>
               <button type="submit" className="btn-primary-sm" disabled={adding}>{adding ? 'Adding…' : 'Save Slots'}</button>
+            </form>
+          </div>
+        )}
+
+        {/* Owner: live (online) open homes */}
+        {isOwner && (
+          <div className="insp-section">
+            <h2>Live Open Home (online)</h2>
+            <p className="empty-text" style={{ textAlign: 'left' }}>Optional. Walk buyers through your home live on Zoom, Google Meet, Teams, YouTube, Facebook, Instagram or TikTok. Set up the call or live stream in that app first, then paste its link here. Signed-in buyers see the link on your listing.</p>
+            {live.length > 0 && (
+              <div className="my-inspections" style={{ marginBottom: 16 }}>
+                {live.map(lo => (
+                  <div key={lo.id} className="my-insp-card">
+                    <div>
+                      <div className="insp-dt">{formatDt(lo.starts_at)}</div>
+                      <div className="insp-address" style={{ wordBreak: 'break-all' }}>{lo.url}</div>
+                    </div>
+                    <button className="btn-danger-sm" onClick={() => handleRemoveLive(lo.id)}>Remove</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <form onSubmit={handleAddLive} className="slots-form live-form" noValidate>
+              <label>Date and time
+                <input type="datetime-local" value={liveForm.when} onChange={e => setLiveForm(f => ({ ...f, when: e.target.value }))} />
+              </label>
+              <label>Join link
+                <input type="url" inputMode="url" placeholder="https://zoom.us/j/…" value={liveForm.url} onChange={e => setLiveForm(f => ({ ...f, url: e.target.value }))} />
+              </label>
+              <button type="submit" className="btn-primary-sm" disabled={liveBusy}>{liveBusy ? 'Adding…' : 'Add live open home'}</button>
             </form>
           </div>
         )}

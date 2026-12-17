@@ -3,10 +3,11 @@ import pool from '../db.js'
 import { requireAuth, optionalAuth } from '../middleware/auth.js'
 import { checkIds } from '../middleware/ids.js'
 import { createPlaybackUrls, isBucketConfigured } from '../services/videoStorage.js'
+import { notifyAndEmail } from '../notify.js'
 
-// Social layer for the Craft-style feed: posts, likes and comments.
+// Social layer for the Craft-style feed: posts, likes, comments, interest and live open homes.
 const router = Router()
-checkIds(router, 'id')
+checkIds(router, 'id', 'liveId')
 
 // Same visibility rule as public search: active sale listings from verified
 // private sellers whose solicitor review is approved (under offer still shows).
@@ -51,6 +52,8 @@ router.get('/feed', optionalAuth, async (req, res) => {
         (SELECT COUNT(*)::int FROM listing_likes WHERE listing_id = l.id) AS like_count,
         EXISTS (SELECT 1 FROM listing_likes WHERE listing_id = l.id AND user_id = $1) AS liked,
         EXISTS (SELECT 1 FROM saved_listings WHERE listing_id = l.id AND user_id = $1) AS saved,
+        EXISTS (SELECT 1 FROM listing_interest WHERE listing_id = l.id AND user_id = $1 AND withdrawn_at IS NULL) AS interested,
+        (SELECT MIN(starts_at) FROM live_open_homes WHERE listing_id = l.id AND starts_at > NOW() - INTERVAL '2 hours') AS next_live_at,
         (SELECT COUNT(*)::int FROM listing_comments WHERE listing_id = l.id) AS comment_count,
         COALESCE((
           SELECT json_agg(c ORDER BY c.created_at) FROM (
@@ -178,6 +181,169 @@ router.post('/listings/:id/comments', requireAuth, async (req, res) => {
   } catch (error) {
     console.error(error)
     res.status(500).json({ error: 'Could not post your comment.' })
+  }
+})
+
+// ---------- "I'm interested" ----------
+
+// Active (not under offer) public listing, with what the alerts need.
+async function openListing(listingId) {
+  const result = await pool.query(`
+    SELECT l.id, l.user_id, l.title, l.address, l.suburb, l.state FROM listings l
+    JOIN users u ON u.id = l.user_id ${REVIEW_JOIN}
+    WHERE l.id = $1 AND ${PUBLIC_LISTING} AND l.status = 'active'
+  `, [listingId])
+  return result.rows[0] || null
+}
+
+// POST /api/social/listings/:id/interest — tell the owner you're interested
+router.post('/listings/:id/interest', requireAuth, async (req, res) => {
+  try {
+    const listing = await openListing(req.params.id)
+    if (!listing) return res.status(404).json({ error: 'This home is no longer taking interest.' })
+    if (listing.user_id === req.user.id) return res.status(400).json({ error: 'This is your own listing.' })
+    const result = await pool.query(`
+      INSERT INTO listing_interest (listing_id, user_id) VALUES ($1, $2)
+      ON CONFLICT (listing_id, user_id) DO UPDATE SET withdrawn_at = NULL
+      RETURNING (xmax = 0) AS is_new
+    `, [listing.id, req.user.id])
+    res.json({ interested: true })
+    // Only the first time, so switching it off and on again doesn't email the owner twice.
+    if (result.rows[0].is_new) {
+      const buyer = (await pool.query('SELECT name FROM users WHERE id = $1', [req.user.id])).rows[0]
+      await notifyAndEmail(listing.user_id, {
+        type: 'interest',
+        title: 'A buyer is interested in your home',
+        body: `${buyer?.name || 'A buyer'} is interested in ${listing.address}, ${listing.suburb}. Send them a message or invite them to an open home.`,
+        link: `/my-listings?interest=${listing.id}`,
+        buttonText: 'See interested buyers',
+      })
+    }
+  } catch (error) {
+    console.error(error)
+    if (!res.headersSent) res.status(500).json({ error: 'Could not save your interest.' })
+  }
+})
+
+// DELETE /api/social/listings/:id/interest
+router.delete('/listings/:id/interest', requireAuth, async (req, res) => {
+  try {
+    await pool.query(
+      'UPDATE listing_interest SET withdrawn_at = NOW() WHERE listing_id = $1 AND user_id = $2 AND withdrawn_at IS NULL',
+      [req.params.id, req.user.id]
+    )
+    res.json({ interested: false })
+  } catch (error) {
+    console.error(error)
+    res.status(500).json({ error: 'Could not update your interest.' })
+  }
+})
+
+// GET /api/social/listings/:id/interested — the owner's list of interested buyers
+router.get('/listings/:id/interested', requireAuth, async (req, res) => {
+  try {
+    const owner = await pool.query('SELECT 1 FROM listings WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id])
+    if (!owner.rowCount) return res.status(404).json({ error: 'Listing not found' })
+    // Name only: buyers' email and phone stay private, the owner replies through Messages.
+    const result = await pool.query(`
+      SELECT li.user_id, u.name, li.created_at
+      FROM listing_interest li JOIN users u ON u.id = li.user_id
+      WHERE li.listing_id = $1 AND li.withdrawn_at IS NULL
+      ORDER BY li.created_at DESC
+    `, [req.params.id])
+    res.json(result.rows)
+  } catch (error) {
+    console.error(error)
+    res.status(500).json({ error: 'Could not load interested buyers.' })
+  }
+})
+
+// ---------- Live open homes ----------
+
+// Only well-known video-call and live-stream sites, so a listing can't send buyers to a lookalike page.
+const LIVE_HOSTS = ['zoom.us', 'meet.google.com', 'teams.microsoft.com', 'teams.live.com', 'youtube.com', 'youtu.be', 'facebook.com', 'fb.watch', 'instagram.com', 'tiktok.com']
+export function cleanLiveUrl(value) {
+  let url
+  try { url = new URL(String(value || '').trim()) } catch { return null }
+  if (url.protocol !== 'https:' || url.username || url.password) return null
+  const host = url.hostname.toLowerCase()
+  if (!LIVE_HOSTS.some(h => host === h || host.endsWith(`.${h}`))) return null
+  return url.toString().slice(0, 1000)
+}
+
+// Shows the time where the home is, not where the server is.
+const STATE_ZONES = { NSW: 'Australia/Sydney', ACT: 'Australia/Sydney', VIC: 'Australia/Melbourne', TAS: 'Australia/Hobart', QLD: 'Australia/Brisbane', SA: 'Australia/Adelaide', NT: 'Australia/Darwin', WA: 'Australia/Perth' }
+export function localTime(date, state) {
+  return new Date(date).toLocaleString('en-AU', {
+    timeZone: STATE_ZONES[state] || 'Australia/Sydney',
+    weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit',
+  })
+}
+
+// Upcoming live open homes for a listing. The join link only goes to signed-in people.
+export async function liveOpenHomes(listingId, signedIn) {
+  const result = await pool.query(`
+    SELECT id, starts_at, url FROM live_open_homes
+    WHERE listing_id = $1 AND starts_at > NOW() - INTERVAL '2 hours'
+    ORDER BY starts_at ASC
+  `, [listingId])
+  return result.rows.map(r => ({ ...r, url: signedIn ? r.url : null }))
+}
+
+// POST /api/social/listings/:id/live { starts_at, url } — owner adds a live open home
+router.post('/listings/:id/live', requireAuth, async (req, res) => {
+  const url = cleanLiveUrl(req.body?.url)
+  const startsAt = new Date(req.body?.starts_at)
+  if (!url) {
+    return res.status(400).json({ error: 'Paste the full https link from Zoom, Google Meet, Teams, YouTube, Facebook, Instagram or TikTok.' })
+  }
+  if (Number.isNaN(startsAt.getTime()) || startsAt.getTime() < Date.now() - 5 * 60 * 1000 || startsAt.getTime() > Date.now() + 365 * 24 * 3600 * 1000) {
+    return res.status(400).json({ error: 'Choose a date and time in the next 12 months.' })
+  }
+  try {
+    const listing = (await pool.query(
+      "SELECT id, user_id, address, suburb, state, status FROM listings WHERE id = $1 AND user_id = $2 AND status NOT IN ('sold', 'withdrawn')",
+      [req.params.id, req.user.id]
+    )).rows[0]
+    if (!listing) return res.status(404).json({ error: 'Listing not found' })
+    const upcoming = await pool.query('SELECT COUNT(*)::int AS n FROM live_open_homes WHERE listing_id = $1 AND starts_at > NOW()', [listing.id])
+    if (upcoming.rows[0].n >= 10) return res.status(400).json({ error: 'You can have up to 10 upcoming live open homes. Remove one first.' })
+
+    const created = (await pool.query(
+      'INSERT INTO live_open_homes (listing_id, starts_at, url) VALUES ($1, $2, $3) RETURNING id, starts_at, url',
+      [listing.id, startsAt.toISOString(), url]
+    )).rows[0]
+    res.status(201).json(created)
+
+    // Let interested buyers know.
+    const buyers = await pool.query('SELECT user_id FROM listing_interest WHERE listing_id = $1 AND withdrawn_at IS NULL', [listing.id])
+    for (const { user_id: userId } of buyers.rows) {
+      await notifyAndEmail(userId, {
+        type: 'inspection',
+        title: 'Live open home booked',
+        body: `The owner of ${listing.address}, ${listing.suburb} is showing it live online on ${localTime(startsAt, listing.state)} (${listing.state} time). Join from the listing page.`,
+        link: `/listing/${listing.id}`,
+        buttonText: 'View the home',
+      })
+    }
+  } catch (error) {
+    console.error(error)
+    if (!res.headersSent) res.status(500).json({ error: 'Could not add the live open home.' })
+  }
+})
+
+// DELETE /api/social/listings/:id/live/:liveId
+router.delete('/listings/:id/live/:liveId', requireAuth, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      DELETE FROM live_open_homes lo USING listings l
+      WHERE lo.id = $1 AND lo.listing_id = $2 AND l.id = lo.listing_id AND l.user_id = $3
+    `, [req.params.liveId, req.params.id, req.user.id])
+    if (!result.rowCount) return res.status(404).json({ error: 'Live open home not found' })
+    res.json({ success: true })
+  } catch (error) {
+    console.error(error)
+    res.status(500).json({ error: 'Could not remove the live open home.' })
   }
 })
 
