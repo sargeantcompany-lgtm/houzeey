@@ -34,3 +34,39 @@
 .live-form label { display: grid; gap: 6px; font-weight: 600; font-size: 0.9rem; }
 .live-form input { padding: 10px 12px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 0.9rem; font-weight: 400; }
 .live-form .btn-primary-sm { justify-self: start; }
+
+/* ---------- requests, questions, invitations ---------- */
+.insp-help { margin: -10px 0 16px; }
+.insp-count { display: inline-block; min-width: 22px; padding: 1px 7px; margin-left: 6px; border-radius: 999px; background: #e0263c; color: #fff; font-size: 0.8rem; text-align: center; }
+.request-list { display: grid; gap: 12px; }
+.request-card { padding: 16px; border: 1.5px solid var(--border); border-radius: 12px; }
+.request-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.request-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.muted-tag { margin-left: 8px; font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); background: #f1f5f9; padding: 2px 8px; border-radius: 999px; }
+.request-note { margin: 10px 0 0; font-style: italic; color: var(--text-secondary); }
+.insp-answers { margin: 12px 0 0; display: grid; gap: 8px; }
+.insp-answers dt { font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); }
+.insp-answers dd { margin: 2px 0 0; white-space: pre-line; }
+.insp-status { display: inline-block; margin-top: 6px; font-size: 0.78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; }
+.insp-status.is-ok { background: #dcfce7; color: #166534; }
+.insp-status.is-no { background: #fee2e2; color: #991b1b; }
+.invite-list { display: grid; gap: 8px; }
+.invite-list label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-weight: 400; }
+.invite-list input { margin-top: 4px; }
+.live-invite-pick { display: grid; gap: 8px; }
+.request-form .step { border: 0; padding: 0 0 20px; margin: 0 0 20px; border-bottom: 1px solid var(--border); min-width: 0; }
+.request-form .step:disabled { opacity: 0.45; }
+.request-form h3 { font-size: 1rem; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+.step-n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--green); color: #fff; font-size: 0.8rem; }
+.step.is-done .step-n { background: #16a34a; }
+.q-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+.q-row label, .q-answer { display: grid; gap: 6px; font-weight: 600; font-size: 0.88rem; flex: 1; min-width: 180px; }
+.q-answer { margin-top: 12px; }
+.request-form select, .request-form textarea, .suggest-input { padding: 10px 12px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 0.9rem; font-family: inherit; font-weight: 400; background: #fff; width: 100%; box-sizing: border-box; }
+.time-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin-top: 10px; }
+.time-choice { display: flex; gap: 8px; align-items: center; padding: 12px; border: 1.5px solid var(--border); border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+.time-choice.is-on { border-color: var(--green); background: var(--green-light); }
+.suggest-input { margin-top: 10px; max-width: 320px; }
+.request-submit { padding: 12px 22px; font-size: 1rem; }
+.empty-text.small { font-size: 0.82rem; margin-top: 8px; }
+.request-form .watch-first { padding: 0; background: none; }

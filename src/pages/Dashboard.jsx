@@ -162,6 +162,7 @@ export default function Dashboard() {
     pending_review: 'Awaiting solicitor review', needs_changes: 'Changes requested',
     sold: 'Sold', withdrawn: 'Withdrawn', pending: 'Pending',
     approved: 'Approved', rejected: 'Rejected',
+    requested: 'Waiting for you', confirmed: 'Confirmed', declined: 'Declined',
   })[s] || s
   const videoLabel = (status) => ({
     uploading: 'Waiting for upload',
@@ -386,7 +387,7 @@ export default function Dashboard() {
                               {' '}
                               {new Date(i.datetime).toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' })}
                             </div>
-                            <div className="listing-row-sub">Booked by {i.booker_name || 'a buyer'}{i.notes ? ` · ${i.notes}` : ''}</div>
+                            <div className="listing-row-sub">{i.status === 'requested' ? 'Requested by' : 'Booked by'} {i.booker_name || 'a buyer'} · {i.listing_title} · <Link to={`/inspections/${i.listing_id}`}>{i.status === 'requested' ? 'Review' : 'Details'}</Link></div>
                           </div>
                         </div>
                         <span className={`row-status ${i.status === 'confirmed' ? 'status-active' : ''}`}>{statusLabel(i.status)}</span>

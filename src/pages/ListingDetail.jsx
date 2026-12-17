@@ -282,29 +282,33 @@ export default function ListingDetail() {
                     <li key={lo.id}>
                       <span className="live-dot" aria-hidden="true" /><span>{liveWhen(lo.starts_at)}</span>
                       {lo.url
-                        ? <a className={`btn btn-sm ${isLiveNow(lo.starts_at) ? 'btn-primary' : 'btn-outline'}`} href={lo.url} target="_blank" rel="noopener noreferrer">{isLiveNow(lo.starts_at) ? 'Join now' : 'Join link'}</a>
-                        : <Link className="btn btn-outline btn-sm" to={loginPath(`/listing/${listing.id}#live`)}>Sign in to join</Link>}
+                        ? <a className={`btn btn-sm ${isLiveNow(lo.starts_at) ? 'btn-primary' : 'btn-outline'}`} href={lo.url} target="_blank" rel="noopener noreferrer">{isLiveNow(lo.starts_at) ? 'Join now' : isOwner ? 'Your link' : "You're invited · Join link"}</a>
+                        : <span className="muted">By invitation</span>}
                     </li>
                   ))}
                 </ul>
-                <p className="muted">The owner walks through the home live on video, and you can ask questions as they go. The link opens in the video app the owner chose.</p>
-              </> : <p className="muted">Show your home live on Zoom, Google Meet, YouTube, Facebook or Instagram. <Link to={`/inspections/${listing.id}`}>Add a live open home</Link></p>}
+                <p className="muted">{isOwner
+                  ? <>Only the buyers you invite see the link. <Link to={`/inspections/${listing.id}#live`}>Invite buyers</Link></>
+                  : liveHomes.some(lo => lo.url)
+                    ? "The owner walks through the home live on video, and you can ask questions in the chat as they go. The link opens in the video app the owner chose."
+                    : "The owner invites serious buyers to walk through the home live on video. Tap \u201cI'm interested\u201d so the owner can invite you."}</p>
+              </> : <p className="muted">Invite serious buyers to a live walk-through on Zoom, Google Meet, YouTube, Facebook or Instagram. <Link to={`/inspections/${listing.id}#live`}>Add a live open home</Link></p>}
             </section>
           )}
 
           <section className="panel">
             <h2>Inspection times</h2>
-            {slots.length > 0 && listing.video && !isOwner && !listing.video_watched && <p className="muted">Watch the video tour above before you book an inspection.</p>}
+            {!isOwner && <p className="muted">Watch the video tour, answer a few questions about yourself, then request a time. The owner confirms the inspections they&apos;re comfortable with.</p>}
             {slots.length ? (
               <ul className="inspect-list">
                 {slots.map(s => (
                   <li key={s.id}><span className="cal" aria-hidden="true" />{new Date(s.datetime).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
-                    <Link className="link-arrow" style={{ marginLeft: 'auto' }} to={`/inspections/${listing.id}`}>Book</Link></li>
+                    {!isOwner && <Link className="link-arrow" style={{ marginLeft: 'auto' }} to={`/inspections/${listing.id}`}>Request</Link>}</li>
                 ))}
               </ul>
             ) : isOwner
-              ? <p className="muted">No inspection times yet. <Link to={`/inspections/${listing.id}`}>Add inspection times</Link></p>
-              : <p className="muted">No open homes scheduled yet. Tap &ldquo;I&apos;m interested&rdquo; or message the owner to ask for a time.</p>}
+              ? <p className="muted">No inspection times yet. <Link to={`/inspections/${listing.id}`}>Add times and see requests</Link></p>
+              : <p className="muted">No times set yet. <Link to={`/inspections/${listing.id}`}>Suggest a time</Link> and the owner can confirm it.</p>}
           </section>
 
           {Number(listing.price) > 0 && (

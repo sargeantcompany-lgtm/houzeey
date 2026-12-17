@@ -309,17 +309,51 @@ export function localTime(date, state) {
   })
 }
 
-// Upcoming live open homes for a listing. The join link only goes to signed-in people.
-export async function liveOpenHomes(listingId, signedIn) {
+// Upcoming live open homes for a listing. Live open homes are by invitation: the join link
+// only goes to the owner and the buyers they invited. The owner also gets the invite list.
+export async function liveOpenHomes(listingId, userId, isOwner) {
   const result = await pool.query(`
-    SELECT id, starts_at, url FROM live_open_homes
-    WHERE listing_id = $1 AND starts_at > NOW() - INTERVAL '2 hours'
-    ORDER BY starts_at ASC
-  `, [listingId])
-  return result.rows.map(r => ({ ...r, url: signedIn ? r.url : null }))
+    SELECT lo.id, lo.starts_at, lo.url,
+      EXISTS (SELECT 1 FROM live_open_home_invites WHERE live_id = lo.id AND user_id = $2) AS invited,
+      COALESCE((SELECT array_agg(user_id) FROM live_open_home_invites WHERE live_id = lo.id), '{}') AS invited_ids
+    FROM live_open_homes lo
+    WHERE lo.listing_id = $1 AND lo.starts_at > NOW() - INTERVAL '2 hours'
+    ORDER BY lo.starts_at ASC
+  `, [listingId, userId || null])
+  return result.rows.map(({ invited_ids: ids, ...r }) => ({
+    ...r,
+    url: isOwner || r.invited ? r.url : null,
+    ...(isOwner ? { invited_ids: ids } : {}),
+  }))
 }
 
-// POST /api/social/listings/:id/live { starts_at, url } — owner adds a live open home
+// Records invitations for buyers who are interested in the listing (asking for an
+// inspection counts too). Returns the newly invited user ids.
+async function recordInvites(liveId, listingId, userIds) {
+  const ids = [...new Set((Array.isArray(userIds) ? userIds : []).map(String))]
+  if (!ids.length) return []
+  const { rows } = await pool.query(`
+    INSERT INTO live_open_home_invites (live_id, user_id)
+    SELECT $1, li.user_id FROM listing_interest li
+    WHERE li.listing_id = $2 AND li.withdrawn_at IS NULL AND li.user_id::text = ANY($3::text[])
+    ON CONFLICT DO NOTHING RETURNING user_id
+  `, [liveId, listingId, ids])
+  return rows.map(r => r.user_id)
+}
+
+async function emailInvites(userIds, live, listing) {
+  for (const userId of userIds) {
+    await notifyAndEmail(userId, {
+      type: 'inspection',
+      title: "You're invited to a live open home",
+      body: `The owner of ${listing.address}, ${listing.suburb} invited you to a live open home on ${localTime(live.starts_at, listing.state)} (${listing.state} time). They'll walk through the home on video and you can ask questions as they go. The join link is on the listing page.`,
+      link: `/listing/${listing.id}#live`,
+      buttonText: 'See the invitation',
+    })
+  }
+}
+
+// POST /api/social/listings/:id/live { starts_at, url, invite } — owner adds a live open home and invites buyers
 router.post('/listings/:id/live', requireAuth, async (req, res) => {
   const url = cleanLiveUrl(req.body?.url)
   const startsAt = new Date(req.body?.starts_at)
@@ -342,22 +376,29 @@ router.post('/listings/:id/live', requireAuth, async (req, res) => {
       'INSERT INTO live_open_homes (listing_id, starts_at, url) VALUES ($1, $2, $3) RETURNING id, starts_at, url',
       [listing.id, startsAt.toISOString(), url]
     )).rows[0]
-    res.status(201).json(created)
-
-    // Let interested buyers know.
-    const buyers = await pool.query('SELECT user_id FROM listing_interest WHERE listing_id = $1 AND withdrawn_at IS NULL', [listing.id])
-    for (const { user_id: userId } of buyers.rows) {
-      await notifyAndEmail(userId, {
-        type: 'inspection',
-        title: 'Live open home booked',
-        body: `The owner of ${listing.address}, ${listing.suburb} is showing it live online on ${localTime(startsAt, listing.state)} (${listing.state} time). Join from the listing page.`,
-        link: `/listing/${listing.id}`,
-        buttonText: 'View the home',
-      })
-    }
+    const invited = await recordInvites(created.id, listing.id, req.body?.invite)
+    res.status(201).json({ ...created, invited_ids: invited })
+    await emailInvites(invited, created, listing)
   } catch (error) {
     console.error(error)
     if (!res.headersSent) res.status(500).json({ error: 'Could not add the live open home.' })
+  }
+})
+
+// POST /api/social/listings/:id/live/:liveId/invite { user_ids } — invite more buyers
+router.post('/listings/:id/live/:liveId/invite', requireAuth, async (req, res) => {
+  try {
+    const listing = (await pool.query('SELECT id, address, suburb, state FROM listings WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id])).rows[0]
+    if (!listing) return res.status(404).json({ error: 'Listing not found' })
+    const live = (await pool.query('SELECT id, starts_at FROM live_open_homes WHERE id = $1 AND listing_id = $2 AND starts_at > NOW() - INTERVAL \'2 hours\'', [req.params.liveId, listing.id])).rows[0]
+    if (!live) return res.status(404).json({ error: 'Live open home not found' })
+    const added = await recordInvites(live.id, listing.id, req.body?.user_ids)
+    const ids = (await pool.query('SELECT user_id FROM live_open_home_invites WHERE live_id = $1', [live.id])).rows.map(r => r.user_id)
+    res.json({ invited: added.length, invited_ids: ids })
+    await emailInvites(added, live, listing)
+  } catch (error) {
+    console.error(error)
+    if (!res.headersSent) res.status(500).json({ error: 'Could not send the invitations.' })
   }
 })
 

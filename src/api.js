@@ -144,6 +144,7 @@ export const api = {
     watched: (id) => post(`/api/social/listings/${id}/watched`, {}),
     addLive: (id, data) => post(`/api/social/listings/${id}/live`, data),
     removeLive: (id, liveId) => del(`/api/social/listings/${id}/live/${liveId}`),
+    inviteLive: (id, liveId, userIds) => post(`/api/social/listings/${id}/live/${liveId}/invite`, { user_ids: userIds }),
   },
 
   saved: {
@@ -178,7 +179,11 @@ export const api = {
     mine: () => get('/api/inspections/mine'),
     received: () => get('/api/inspections/received'),
     addSlots: (listingId, slots) => post(`/api/inspections/listing/${listingId}/slots`, { slots }),
-    book: (slotId, notes) => post(`/api/inspections/book/${slotId}`, { notes }),
+    book: (slotId, data) => post(`/api/inspections/book/${slotId}`, data),
+    request: (listingId, data) => post(`/api/inspections/request/${listingId}`, data),
+    confirm: (id) => post(`/api/inspections/${id}/confirm`, {}),
+    decline: (id) => post(`/api/inspections/${id}/decline`, {}),
+    setQuestions: (listingId, questions) => put(`/api/inspections/listing/${listingId}/questions`, { questions }),
     cancel: (id) => del(`/api/inspections/${id}`),
   },
 
