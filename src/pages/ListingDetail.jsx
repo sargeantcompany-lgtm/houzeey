@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import FriendlyNotFound from '../components/FriendlyNotFound'
+import RegisterInterest from '../components/RegisterInterest'
 import { getSession, isLoggedIn, loginPath } from '../auth'
 import { isLiveNow, liveWhen, useWatchTracker } from '../craft/Post'
 import { Avatar, FeatureLine, HouseArt, Icon, fullAddress, hueFor, money, priceText, shareListing, statusLabel, toast, toggleSave, useSaved } from '../craft/ui'
@@ -129,6 +130,7 @@ export default function ListingDetail() {
   const [msgError, setMsgError] = useState('')
   const [interested, setInterested] = useState(false)
   const [interestBusy, setInterestBusy] = useState(false)
+  const [interestOpen, setInterestOpen] = useState(false)
   const markWatched = useCallback(() => setListing(l => (l ? { ...l, video_watched: true } : l)), [])
   const watched = useWatchTracker(listing || {}, markWatched)
 
@@ -139,14 +141,12 @@ export default function ListingDetail() {
       if (!live) return
       setListing(l)
       setInterested(!!l.interested)
-      // Back from sign-in after tapping "I'm interested": finish what they started.
+      // Back from sign-in or the ID check after tapping "Register your interest": open the form again.
       const url = new URL(window.location.href)
       if (url.searchParams.get('interested') === '1') {
         url.searchParams.delete('interested')
         window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
-        if (isLoggedIn() && !l.interested && l.status === 'active' && getSession()?.id !== l.user_id) {
-          api.social.interest(l.id).then(() => { if (live) { setInterested(true); toast('The owner knows you’re interested') } }).catch(e => toast(e.message))
-        }
+        if (isLoggedIn() && !l.interested && l.status === 'active' && getSession()?.id !== l.user_id) setInterestOpen(true)
       }
     }).catch(() => live && setMissing(true))
     api.inspections.slots(id).then(s => live && setSlots(s)).catch(() => {})
@@ -177,17 +177,20 @@ export default function ListingDetail() {
   const isSaved = saved.has(listing.id)
   const liveHomes = listing.live_open_homes || []
 
-  async function setInterest(on) {
+  function registerInterest() {
     if (!isLoggedIn()) {
-      toast('Join or sign in so the owner knows who is interested')
+      toast('Join or sign in to register your interest')
       navigate(loginPath(`/listing/${id}?interested=1`))
       return
     }
+    setInterestOpen(true)
+  }
+  async function withdrawInterest() {
     setInterestBusy(true)
     try {
-      const r = on ? await api.social.interest(listing.id) : await api.social.uninterest(listing.id)
+      const r = await api.social.uninterest(listing.id)
       setInterested(r.interested)
-      toast(r.interested ? 'The owner knows you’re interested' : 'Interest removed')
+      toast('Interest withdrawn')
     } catch (err) { toast(err.message) } finally { setInterestBusy(false) }
   }
   const cur = slides[slide] || slides[0]
@@ -237,7 +240,7 @@ export default function ListingDetail() {
       {listing.video && canOffer && !interested && (
         <div className="video-cta">
           <p>Watched the video tour and like what you see?</p>
-          <button className="btn btn-primary btn-sm" disabled={interestBusy} onClick={() => setInterest(true)}>I&apos;m interested</button>
+          <button className="btn btn-primary btn-sm" onClick={registerInterest}>Register your interest</button>
         </div>
       )}
 
@@ -291,14 +294,14 @@ export default function ListingDetail() {
                   ? <>Only the buyers you invite see the link. <Link to={`/inspections/${listing.id}#live`}>Invite buyers</Link></>
                   : liveHomes.some(lo => lo.url)
                     ? "The owner walks through the home live on video, and you can ask questions in the chat as they go. The link opens in the video app the owner chose."
-                    : "The owner invites serious buyers to walk through the home live on video. Tap \u201cI'm interested\u201d so the owner can invite you."}</p>
+                    : "The owner invites serious buyers to walk through the home live on video. Register your interest so the owner can invite you."}</p>
               </> : <p className="muted">Invite serious buyers to a live walk-through on Zoom, Google Meet, YouTube, Facebook or Instagram. <Link to={`/inspections/${listing.id}#live`}>Add a live open home</Link></p>}
             </section>
           )}
 
           <section className="panel">
             <h2>Inspection times</h2>
-            {!isOwner && <p className="muted">Watch the video tour, answer a few questions about yourself, then request a time. The owner confirms the inspections they&apos;re comfortable with.</p>}
+            {!isOwner && <p className="muted">Watch the video tour, register your interest, then request a time. The owner confirms the inspections they&apos;re comfortable with.</p>}
             {slots.length ? (
               <ul className="inspect-list">
                 {slots.map(s => (
@@ -351,11 +354,11 @@ export default function ListingDetail() {
             ) : listing.status === 'active' ? (
               <div className="offer-cta">
                 {interested ? (
-                  <p className="interest-note" role="status"><span>✓ The owner knows you&apos;re interested</span>
-                    <button className="linkish" disabled={interestBusy} onClick={() => setInterest(false)}>Undo</button></p>
+                  <p className="interest-note" role="status"><span>✓ You&apos;ve registered your interest</span>
+                    <button className="linkish" disabled={interestBusy} onClick={withdrawInterest}>Withdraw</button></p>
                 ) : <>
-                  <button className="btn btn-primary btn-block btn-lg" disabled={interestBusy} onClick={() => setInterest(true)}>I&apos;m interested</button>
-                  <p className="offer-sub muted">The owner sees your name and can message you here. Your email and phone stay private.</p>
+                  <button className="btn btn-primary btn-block btn-lg" onClick={registerInterest}>Register your interest</button>
+                  <p className="offer-sub muted">Verify your ID and answer a few questions. It&apos;s not an offer. Your email and phone stay private.</p>
                 </>}
                 <button className={`btn btn-block ${interested ? 'btn-primary btn-lg' : 'btn-outline'}`} onClick={openOffer}>Make an offer</button>
                 <p className="offer-sub muted">Price, deposit, settlement and conditions, straight to the owner.</p>
@@ -398,6 +401,10 @@ export default function ListingDetail() {
       </div>
 
       {offerOpen && <OfferModal listing={listing} onClose={closeOffer} />}
+      {interestOpen && !interested && (
+        <RegisterInterest listing={listing} onClose={() => setInterestOpen(false)}
+          onDone={() => { setInterestOpen(false); setInterested(true); toast('Interest registered. The owner can now see your answers.') }} />
+      )}
     </div>
   )
 }

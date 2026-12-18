@@ -18,3 +18,13 @@ export default function BuyerProfile({ buyer }) {
     </div>
   )
 }
+
+// The buyer's answers to the owner's own questions, given when they registered interest.
+export function Answers({ answers }) {
+  if (!answers?.length) return null
+  return (
+    <dl className="insp-answers">
+      {answers.map((x, i) => <div key={i}><dt>{x.q}</dt><dd>{x.a}</dd></div>)}
+    </dl>
+  )
+}

@@ -99,7 +99,7 @@ export default function Tours() {
         <section className="reel reel-end">
           <div>
             <h2>Got a home to sell?</h2>
-            <p>Film a 60-second walk-through on your phone and post it here. Buyers can like, comment, tell you they’re interested and make offers straight from your video.</p>
+            <p>Film a 60-second walk-through on your phone and post it here. Buyers can like, comment, register their interest and make offers straight from your video.</p>
             <Link className="btn btn-primary" to="/sell?step=media">Post your video tour</Link>
           </div>
         </section>

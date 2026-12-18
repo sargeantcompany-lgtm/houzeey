@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { api } from '../api'
 import { Cover, FeatureLine, priceText, timeAgo, toast } from '../craft/ui'
-import BuyerProfile from '../components/BuyerProfile'
+import BuyerProfile, { Answers } from '../components/BuyerProfile'
 
 const STATUS = {
   pending_review: ['Awaiting solicitor review', 'is-wait'],
@@ -14,7 +14,7 @@ const STATUS = {
 }
 const VIDEO = { uploading: 'Video uploading', processing: 'Video processing…', ready: 'Video tour live', failed: 'Video failed – re-upload it from Edit' }
 
-// Buyers who tapped "I'm interested", with a quick way to message each one.
+// Buyers who registered interest, with their answers and a quick way to message each one.
 function InterestedBuyers({ listing }) {
   const [buyers, setBuyers] = useState(null)
   const [error, setError] = useState('')
@@ -47,7 +47,7 @@ function InterestedBuyers({ listing }) {
 
   if (buyers === null) return <p className="muted" style={{ marginTop: 12 }}>Loading…</p>
   if (error) return <p className="form-error" role="alert">{error}</p>
-  if (!buyers.length) return <p className="muted" style={{ marginTop: 12 }}>No interested buyers yet. Buyers can tap &ldquo;I&apos;m interested&rdquo; on your listing and video tour.</p>
+  if (!buyers.length) return <p className="muted" style={{ marginTop: 12 }}>No interested buyers yet. Buyers register their interest from your listing and video tour, after verifying their ID.</p>
   return (
     <ul className="interested-list">
       {buyers.map(b => (
@@ -59,6 +59,7 @@ function InterestedBuyers({ listing }) {
               : writing !== b.user_id && <button className="btn btn-outline btn-sm" onClick={() => startWriting(b)}>Message</button>}
           </div>
           <BuyerProfile buyer={b} />
+          <Answers answers={b.answers} />
           {writing === b.user_id && (
             <form onSubmit={e => send(e, b)}>
               <textarea rows={3} value={text} onChange={e => setText(e.target.value)} aria-label={`Message to ${b.name}`} maxLength={2000} />

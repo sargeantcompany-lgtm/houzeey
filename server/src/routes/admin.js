@@ -2,7 +2,6 @@ import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
 import { checkIds } from '../middleware/ids.js'
-import { signedDocumentUrl } from '../services/imageStorage.js'
 
 const router = Router()
 checkIds(router, 'id')
@@ -24,8 +23,9 @@ router.get('/stats', requireAuth, requireAdmin, async (req, res) => {
       pool.query('SELECT COUNT(*) FROM contacts'),
     ])
 
+    // Didit checks waiting on a manual review in the Didit console.
     const pendingVerifications = await pool.query(
-      "SELECT COUNT(*) FROM identity_verifications WHERE status = 'pending' AND method = 'upload'"
+      "SELECT COUNT(*) FROM identity_verifications WHERE status = 'pending' AND method = 'didit' AND provider_status ILIKE '%review%'"
     )
     const pendingOffers = await pool.query(
       "SELECT COUNT(*) FROM offers WHERE status = 'pending'"
@@ -192,66 +192,6 @@ router.delete('/listings/:id', requireAuth, requireAdmin, async (req, res) => {
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Failed to delete listing' })
-  }
-})
-
-// GET /api/admin/verifications — pending ID verifications
-router.get('/verifications', requireAuth, requireAdmin, async (req, res) => {
-  try {
-    const result = await pool.query(`
-      SELECT iv.*, u.name AS user_name, u.email AS user_email, u.role AS user_role
-      FROM identity_verifications iv
-      JOIN users u ON iv.user_id = u.id
-      WHERE iv.status = 'pending' AND iv.method = 'upload'
-      ORDER BY iv.created_at ASC
-    `)
-    res.json(result.rows.map(({ document_id, selfie_id, ...row }) => ({
-      ...row,
-      document_url: signedDocumentUrl(req, document_id),
-      selfie_url: signedDocumentUrl(req, selfie_id),
-    })))
-  } catch (err) {
-    console.error(err)
-    res.status(500).json({ error: 'Failed to fetch verifications' })
-  }
-})
-
-// PUT /api/admin/verifications/:id — approve or reject
-router.put('/verifications/:id', requireAuth, requireAdmin, async (req, res) => {
-  const { status, notes } = req.body
-
-  if (!['approved', 'rejected'].includes(status)) {
-    return res.status(400).json({ error: 'status must be approved or rejected' })
-  }
-
-  const client = await pool.connect()
-  try {
-    await client.query('BEGIN')
-
-    const verif = await client.query('SELECT * FROM identity_verifications WHERE id = $1', [req.params.id])
-    if (verif.rows.length === 0) {
-      await client.query('ROLLBACK')
-      return res.status(404).json({ error: 'Verification not found' })
-    }
-
-    await client.query(`
-      UPDATE identity_verifications SET
-        status = $1, notes = $2, reviewed_by = $3, reviewed_at = NOW()
-      WHERE id = $4
-    `, [status, notes || null, req.user.id, req.params.id])
-
-    if (status === 'approved') {
-      await client.query('UPDATE users SET verified = TRUE WHERE id = $1', [verif.rows[0].user_id])
-    }
-
-    await client.query('COMMIT')
-    res.json({ success: true })
-  } catch (err) {
-    await client.query('ROLLBACK')
-    console.error(err)
-    res.status(500).json({ error: 'Failed to update verification' })
-  } finally {
-    client.release()
   }
 })
 

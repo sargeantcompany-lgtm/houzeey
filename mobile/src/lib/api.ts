@@ -163,7 +163,6 @@ export const api = {
   },
   identity: {
     me: () => get<IdentityCheck | null>('/api/identity/me'),
-    submit: (form: FormData) => post('/api/identity', form),
   },
   // Quick ID check through Didit
   idCheck: {

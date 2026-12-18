@@ -7,9 +7,10 @@ function getToken() {
 // `status` is the HTTP code (0 = no connection). `fields` maps a field name to its problem,
 // for forms that show errors beside each input.
 export class ApiError extends Error {
-  constructor(message, status, errors) {
+  constructor(message, status, errors, code) {
     super(message)
     this.status = status
+    this.code = code
     this.fields = Object.fromEntries((errors || []).map(e => [e.field, e.message]))
   }
 }
@@ -39,7 +40,7 @@ async function request(path, options = {}) {
       localStorage.removeItem('houzeey_session')
       window.dispatchEvent(new Event('houzeey:signed-out'))
     }
-    throw new ApiError(data.error || `Something went wrong (${res.status}). Please try again.`, res.status, data.errors)
+    throw new ApiError(data.error || `Something went wrong (${res.status}). Please try again.`, res.status, data.errors, data.code)
   }
   return data
 }
@@ -138,7 +139,7 @@ export const api = {
     unlike: (id) => del(`/api/social/listings/${id}/like`),
     comments: (id) => get(`/api/social/listings/${id}/comments`),
     comment: (id, body) => post(`/api/social/listings/${id}/comments`, { body }),
-    interest: (id) => post(`/api/social/listings/${id}/interest`, {}),
+    interest: (id, data) => post(`/api/social/listings/${id}/interest`, data),
     uninterest: (id) => del(`/api/social/listings/${id}/interest`),
     interested: (id) => get(`/api/social/listings/${id}/interested`),
     watched: (id) => post(`/api/social/listings/${id}/watched`, {}),
@@ -164,7 +165,6 @@ export const api = {
   // Identity verification
   identity: {
     me: () => get('/api/identity/me'),
-    submit: (formData) => post('/api/identity', formData),
   },
 
   // Quick ID check through Didit
@@ -233,8 +233,6 @@ export const api = {
     },
     updateListing: (id, data) => put(`/api/admin/listings/${id}`, data),
     deleteListing: (id) => del(`/api/admin/listings/${id}`),
-    verifications: () => get('/api/admin/verifications'),
-    reviewVerification: (id, status, notes) => put(`/api/admin/verifications/${id}`, { status, notes }),
   },
 
   // Notifications

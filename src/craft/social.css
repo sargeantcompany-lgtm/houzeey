@@ -391,3 +391,11 @@ a.pill.is-offer { text-decoration: none; }
 .watch-first video { width: 100%; max-height: 420px; border-radius: 10px; background: #000; margin-top: 10px; }
 .offer-buyer { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--brand-border); }
 .offer-buyer > strong { font-size: 14px; }
+
+/* The owner's own questions, answered when a buyer registers interest */
+.insp-answers { margin: 12px 0 0; display: grid; gap: 8px; }
+.insp-answers dt { font-size: 0.8rem; font-weight: 700; color: var(--text-secondary, #555); }
+.insp-answers dd { margin: 2px 0 0; white-space: pre-line; }
+.interest-not-offer { margin: 14px 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--brand-soft); font-size: 14px; }
+.interest-verify h3 { margin-top: 16px; }
+.buyer-fact.is-warn { background: #fff4e5; color: #8a4b00; }

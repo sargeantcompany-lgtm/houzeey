@@ -54,28 +54,6 @@ export function useWatchTracker(listing, onWatched) {
   }, [listing.id, listing.user_id, listing.video_watched, onWatched])
 }
 
-// "I'm interested": tells the owner (once) and lets the buyer take it back.
-export function useInterest(listing) {
-  const navigate = useNavigate()
-  const [interested, setInterested] = useState(!!listing.interested)
-  const [busy, setBusy] = useState(false)
-  async function setInterest(on) {
-    if (!isLoggedIn()) {
-      toast('Join or sign in so the owner knows who is interested')
-      navigate(loginPath(`/listing/${listing.id}?interested=1`))
-      return
-    }
-    if (busy || on === interested) return
-    setBusy(true)
-    try {
-      const r = on ? await api.social.interest(listing.id) : await api.social.uninterest(listing.id)
-      setInterested(r.interested)
-      toast(r.interested ? 'The owner knows you’re interested' : 'Interest removed')
-    } catch (e) { toast(e.message) } finally { setBusy(false) }
-  }
-  return { interested, busy, setInterest }
-}
-
 export function liveWhen(date) {
   return new Date(date).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 }
@@ -86,12 +64,13 @@ export function isLiveNow(date) {
   return Date.now() >= t - 15 * 60 * 1000 && Date.now() <= t + 2 * 3600 * 1000
 }
 
+// Registering interest needs a verified ID and a few answers, so it opens the form on the listing page.
 export function InterestButton({ listing, className = 'btn btn-primary btn-sm offer-pill' }) {
-  const { interested, busy, setInterest } = useInterest(listing)
-  if (interested) {
+  if (listing.interested) {
     return <Link className={className} to={`/listing/${listing.id}?offer=1`}>Make an offer</Link>
   }
-  return <button className={className} disabled={busy} onClick={() => setInterest(true)}>I&apos;m interested</button>
+  const target = `/listing/${listing.id}?interested=1`
+  return <Link className={className} to={isLoggedIn() ? target : loginPath(target)}>Register interest</Link>
 }
 
 export default function Post({ post, saved }) {

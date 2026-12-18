@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { getSession, loginPath } from '../auth'
 import FriendlyNotFound from '../components/FriendlyNotFound'
-import BuyerProfile from '../components/BuyerProfile'
+import BuyerProfile, { Answers } from '../components/BuyerProfile'
 import { useWatchTracker } from '../craft/Post'
 import './Inspections.css'
 
@@ -21,20 +21,11 @@ const STATUS = {
 }
 const MAX_QUESTIONS = 5
 
-function Answers({ answers }) {
-  if (!answers?.length) return null
-  return (
-    <dl className="insp-answers">
-      {answers.map((x, i) => <div key={i}><dt>{x.q}</dt><dd>{x.a}</dd></div>)}
-    </dl>
-  )
-}
-
-// Tick the interested buyers to invite to a live open home.
+// Tick the interested buyers to invite to a live open home. Only buyers with a verified ID can join.
 function BuyerPicker({ buyers, invitedIds = [], picked, setPicked }) {
-  const open = buyers.filter(b => !invitedIds.includes(b.user_id))
-  if (!buyers.length) return <p className="empty-text">No interested buyers yet. Buyers appear here when they tap &ldquo;I&apos;m interested&rdquo; or request an inspection.</p>
-  if (!open.length) return <p className="empty-text">Every interested buyer is invited.</p>
+  const open = buyers.filter(b => b.buyer_verified && !invitedIds.includes(b.user_id))
+  if (!buyers.length) return <p className="empty-text">No interested buyers yet. Buyers appear here when they register their interest.</p>
+  if (!open.length) return <p className="empty-text">Every interested buyer with a verified ID is invited.</p>
   return (
     <div className="invite-list">
       {open.map(b => (
@@ -77,7 +68,7 @@ function OwnerView({ listing, listingId, slots, setSlots, flash }) {
   return <>
     <div className="insp-section">
       <h2>Inspection requests {waiting.length > 0 && <span className="insp-count">{waiting.length}</span>}</h2>
-      {waiting.length === 0 ? <p className="empty-text">No requests waiting. Buyers who have watched your video and answered your questions can request a time.</p> : (
+      {waiting.length === 0 ? <p className="empty-text">No requests waiting. Buyers who have watched your video and registered their interest can request a time.</p> : (
         <div className="request-list">
           {waiting.map(r => (
             <div key={r.id} className="request-card">
@@ -117,7 +108,7 @@ function OwnerView({ listing, listingId, slots, setSlots, flash }) {
 
     <div className="insp-section">
       <h2>Your questions for buyers</h2>
-      <p className="empty-text insp-help">Buyers already answer the standard questions (finance, settlement, and whether they need to sell first). Add up to {MAX_QUESTIONS} of your own. Buyers must answer them before they can request an inspection.</p>
+      <p className="empty-text insp-help">Buyers already answer the standard questions (finance, settlement, and whether they need to sell first). Add up to {MAX_QUESTIONS} of your own. Buyers answer them when they register their interest.</p>
       <form className="slots-form" onSubmit={e => { e.preventDefault(); act('q', async () => { const r = await api.inspections.setQuestions(listingId, questions); setQuestions(r.questions.length ? r.questions : ['']) }, 'Questions saved.') }}>
         {questions.map((q, i) => (
           <div key={i} className="slot-input-row">
@@ -214,10 +205,7 @@ function OwnerView({ listing, listingId, slots, setSlots, flash }) {
 function BuyerView({ listing, listingId, slots, mine, setMine, flash, onWatched }) {
   const navigate = useNavigate()
   const userId = getSession()?.id
-  const [me, setMe] = useState(null)
-  const [profile, setProfile] = useState({ buyer_finance: '', buyer_settle: '', buyer_sell_first: '' })
-  const questions = listing.inspection_questions || []
-  const [answers, setAnswers] = useState(() => questions.map(() => ''))
+  const [verified, setVerified] = useState(null)
   const [choice, setChoice] = useState('')
   const [suggest, setSuggest] = useState('')
   const [notes, setNotes] = useState('')
@@ -227,28 +215,23 @@ function BuyerView({ listing, listingId, slots, mine, setMine, flash, onWatched 
 
   useEffect(() => {
     if (!userId) return
-    api.auth.me().then(u => {
-      setMe(u)
-      setProfile({ buyer_finance: u.buyer_finance || '', buyer_settle: u.buyer_settle || '', buyer_sell_first: u.buyer_sell_first == null ? '' : String(u.buyer_sell_first) })
-    }).catch(() => {})
+    api.auth.me().then(u => setVerified(!!u.verified)).catch(() => {})
   }, [userId])
 
   const forHome = mine.filter(i => i.listing_id === listingId)
   const active = forHome.find(i => ['requested', 'confirmed'].includes(i.status) && new Date(i.datetime) > Date.now())
-  const profileDone = profile.buyer_finance && profile.buyer_settle && profile.buyer_sell_first
-  const setP = k => e => setProfile(p => ({ ...p, [k]: e.target.value }))
+  const registered = !!listing.interested
+  const locked = mustWatch || !registered
+  const interestLink = `/listing/${listingId}?interested=1`
 
   async function submit(e) {
     e.preventDefault()
-    if (!profileDone) return flash('error', 'Answer the three buyer questions.')
-    if (answers.some(a => !a.trim())) return flash('error', "Answer each of the owner's questions.")
+    if (!registered) return flash('error', 'Register your interest in this home first.')
     if (!choice) return flash('error', 'Choose a time, or suggest your own.')
     if (choice === 'suggest' && !suggest) return flash('error', 'Choose the time you would like to suggest.')
     setSending(true)
     try {
-      const changed = !me || ['buyer_finance', 'buyer_settle'].some(k => (me[k] || '') !== profile[k]) || String(me.buyer_sell_first) !== profile.buyer_sell_first
-      if (changed) setMe(await api.auth.updateProfile(profile))
-      const data = { answers, notes: notes.trim() }
+      const data = { notes: notes.trim() }
       const created = choice === 'suggest'
         ? await api.inspections.request(listingId, { ...data, datetime: new Date(suggest).toISOString() })
         : await api.inspections.book(choice, data)
@@ -301,41 +284,20 @@ function BuyerView({ listing, listingId, slots, mine, setMine, flash, onWatched 
             </> : <p className="empty-text">✓ Watched</p>}
         </div>
 
-        <fieldset className="step" disabled={mustWatch}>
-          <h3><span className="step-n">2</span> Your buyer profile</h3>
-          <p className="empty-text">The owner sees these answers. They&apos;re saved to <Link to="/profile">your profile</Link> for next time.</p>
-          <div className="q-row">
-            <label>Finance
-              <select value={profile.buyer_finance} onChange={setP('buyer_finance')}>
-                <option value="">Choose…</option><option value="cash">Cash</option><option value="pre_approved">Pre-approved</option><option value="arranging">Still arranging</option>
-              </select>
-            </label>
-            <label>Ready to settle
-              <select value={profile.buyer_settle} onChange={setP('buyer_settle')}>
-                <option value="">Choose…</option><option value="30">30 days</option><option value="60">60 days</option><option value="90">90+ days</option>
-              </select>
-            </label>
-            <label>Need to sell your own home first?
-              <select value={profile.buyer_sell_first} onChange={setP('buyer_sell_first')}>
-                <option value="">Choose…</option><option value="false">No</option><option value="true">Yes</option>
-              </select>
-            </label>
-          </div>
-        </fieldset>
+        <div className={`step ${registered ? 'is-done' : ''}`}>
+          <h3><span className="step-n">2</span> Register your interest</h3>
+          {registered
+            ? <p className="empty-text">✓ Registered. The owner has your answers and knows your ID is verified.</p>
+            : <>
+              <p className="empty-text">{verified === false
+                ? 'Verify your ID (about 2 minutes), then answer the standard buyer questions and the owner’s questions. It’s not an offer.'
+                : 'Answer the standard buyer questions and the owner’s questions. It’s not an offer.'}</p>
+              <Link className="btn-outline-sm" to={interestLink}>Register your interest</Link>
+            </>}
+        </div>
 
-        {questions.length > 0 && (
-          <fieldset className="step" disabled={mustWatch}>
-            <h3><span className="step-n">3</span> The owner&apos;s questions</h3>
-            {questions.map((q, i) => (
-              <label key={i} className="q-answer">{q}
-                <textarea rows={2} maxLength={500} value={answers[i] || ''} onChange={e => setAnswers(list => list.map((x, j) => (j === i ? e.target.value : x)))} />
-              </label>
-            ))}
-          </fieldset>
-        )}
-
-        <fieldset className="step" disabled={mustWatch}>
-          <h3><span className="step-n">{questions.length ? 4 : 3}</span> Choose a time</h3>
+        <fieldset className="step" disabled={locked}>
+          <h3><span className="step-n">3</span> Choose a time</h3>
           <div className="time-choices">
             {slots.map(s => (
               <label key={s.id} className={`time-choice ${choice === s.id ? 'is-on' : ''}`}>
@@ -352,7 +314,7 @@ function BuyerView({ listing, listingId, slots, mine, setMine, flash, onWatched 
           </label>
         </fieldset>
 
-        <button type="submit" className="btn-primary-sm request-submit" disabled={mustWatch || sending}>{mustWatch ? 'Watch the video first' : sending ? 'Sending…' : 'Request inspection'}</button>
+        <button type="submit" className="btn-primary-sm request-submit" disabled={locked || sending}>{mustWatch ? 'Watch the video first' : !registered ? 'Register your interest first' : sending ? 'Sending…' : 'Request inspection'}</button>
         <p className="empty-text small">Nothing is booked until the owner confirms. We&apos;ll email you either way.</p>
       </form>
     )}

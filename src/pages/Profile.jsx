@@ -200,7 +200,7 @@ export default function Profile() {
 
                 <div className="pf-section">
                   <h3>Your buyer profile</h3>
-                  <p className="pf-help">Buying a home? Sellers see these answers and your &ldquo;About you&rdquo; when you tap I&apos;m interested, book an inspection or make an offer on their home. Your email and phone stay private.</p>
+                  <p className="pf-help">Buying a home? Sellers see these answers and your &ldquo;About you&rdquo; when you register interest, request an inspection or make an offer on their home. Your email and phone stay private.</p>
                   <div className="pf-row">
                     <label>
                       Finance

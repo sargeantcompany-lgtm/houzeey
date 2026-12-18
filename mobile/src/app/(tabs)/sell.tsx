@@ -79,22 +79,20 @@ export default function SellScreen() {
           {idCheck?.status === 'pending' && idCheck.method === 'didit' && !/review/i.test(idCheck.provider_status || '') ? (
             <>
               <Text style={styles.cardTitle}>Finish verifying your ID</Text>
-              <Text style={styles.cardText}>You started the quick ID check but didn’t finish it. Pick up where you left off, or upload your ID for us to review.</Text>
+              <Text style={styles.cardText}>You started the quick ID check but didn’t finish it. Pick up where you left off.</Text>
               <Button title="Continue" onPress={() => router.push('/verify-identity')} />
             </>
-          ) : idCheck?.status === 'pending' ? (
+          ) : idCheck?.status === 'pending' && idCheck.method === 'didit' ? (
             <>
               <Text style={styles.cardTitle}>We’re checking your ID</Text>
-              <Text style={styles.cardText}>{idCheck.method === 'didit'
-                ? 'Your quick ID check needs a closer look. We’ll email you as soon as it’s done.'
-                : 'This usually takes 1–2 business days. You can start listing as soon as it’s approved.'}</Text>
+              <Text style={styles.cardText}>Your quick ID check needs a closer look. We’ll email you as soon as it’s done.</Text>
             </>
           ) : (
             <>
               <Text style={styles.cardTitle}>{idCheck?.status === 'rejected' ? 'Your ID wasn’t accepted' : 'First, verify your identity'}</Text>
               <Text style={styles.cardText}>
                 {idCheck?.status === 'rejected'
-                  ? `${idCheck.notes ? `${idCheck.notes} ` : ''}Try the quick ID check again, or upload your ID for us to review.`
+                  ? `${idCheck.notes ? `${idCheck.notes} ` : ''}Try the quick ID check again.`
                   : 'Every seller on Houzeey verifies their identity before listing. It takes a few minutes and keeps buyers safe from fake listings.'}
               </Text>
               <Button title="Verify my identity" onPress={() => router.push('/verify-identity')} />

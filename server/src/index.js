@@ -29,7 +29,6 @@ import feedRoutes from './routes/feeds.js'
 import { checkIds } from './middleware/ids.js'
 import { runMigrations } from './migrations.js'
 import { createDownloadUrl } from './services/videoStorage.js'
-import { isValidDocumentSignature } from './services/imageStorage.js'
 
 dotenv.config()
 
@@ -505,27 +504,6 @@ app.get('/api/images/:id', async (req, res) => {
     res.send(Buffer.from(data, 'base64'))
   } catch {
     res.status(500).end()
-  }
-})
-
-// Identity documents. Only the admin panel is given these links, and they expire after 15 minutes.
-app.get('/api/documents/:id', async (req, res) => {
-  try {
-    if (!isValidDocumentSignature(req.params.id, req.query.expires, req.query.sig)) {
-      return res.status(404).json({ error: 'This document link is not valid or has expired. Reload the admin page.' })
-    }
-    const result = await pool.query('SELECT data, mimetype, storage_key FROM private_documents WHERE id = $1', [req.params.id])
-    if (!result.rowCount) return res.status(404).json({ error: 'Document not found' })
-    const { data, mimetype, storage_key: storageKey } = result.rows[0]
-    res.setHeader('Cache-Control', 'private, no-store')
-    res.setHeader('Referrer-Policy', 'no-referrer')
-    if (storageKey) return res.redirect(302, await createDownloadUrl(storageKey, mimetype, 5 * 60))
-    res.setHeader('Content-Type', mimetype)
-    res.setHeader('X-Content-Type-Options', 'nosniff')
-    res.send(Buffer.from(data, 'base64'))
-  } catch (err) {
-    console.error(err)
-    res.status(500).json({ error: 'Could not open the document' })
   }
 })
 

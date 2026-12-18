@@ -53,13 +53,13 @@ export async function applyDiditStatus(sessionId, diditStatus, changedAt = new D
   if (changed && status === 'approved') {
     await notifyAndEmail(row.user_id, {
       type: 'verification', title: 'Your ID is verified',
-      body: 'Your quick ID check passed. You can now list your home on Houzeey.',
-      link: '/sell', buttonText: 'List your home',
+      body: 'Your ID check passed. You can now list your home, register interest in homes and request inspections on Houzeey.',
+      link: '/verify-identity', buttonText: 'Open Houzeey',
     })
   } else if (changed && status === 'rejected' && !/abandon|expire/i.test(diditStatus)) {
     await notifyAndEmail(row.user_id, {
       type: 'verification', title: "We couldn't verify your ID",
-      body: "The quick ID check didn't go through. You can try it again, or upload your ID for the Houzeey team to review instead.",
+      body: "The ID check didn't go through. You can try it again.",
       link: '/verify-identity', buttonText: 'Try again',
     })
   }

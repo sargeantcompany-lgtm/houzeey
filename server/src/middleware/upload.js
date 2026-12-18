@@ -16,7 +16,6 @@ export const upload = multer({
   limits: { fileSize: 20 * 1024 * 1024 }, // 20MB
 })
 
-// ID documents can also be a PDF. The selfie must be a photo.
 export const uploadIdentity = multer({
   storage: multer.memoryStorage(),
   fileFilter: acceptOnly(

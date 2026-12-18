@@ -18,7 +18,7 @@ export default function Privacy() {
               <li><strong>Account data:</strong> name, email address, phone number and buyer or seller account role</li>
               <li><strong>Listing data:</strong> property address, photos, description, price</li>
               <li><strong>Legal review data:</strong> nominated solicitor or conveyancer contact and registration details, and their review response</li>
-              <li><strong>Identity verification:</strong> photo ID document and optional selfie for manual identity checks</li>
+              <li><strong>Identity verification:</strong> the result of your ID check (verified or not), the check's reference number and the date. Houzeey does not keep copies of your ID document or selfie.</li>
               <li><strong>Transaction data:</strong> offer amounts and property-sale communications</li>
               <li><strong>Communications:</strong> messages sent through the platform</li>
               <li><strong>Technical data:</strong> IP address, browser type, device information, session logs</li>
@@ -44,7 +44,7 @@ export default function Privacy() {
             </ul>
 
             <h2>4. Identity and legal review</h2>
-            <p>Identity documents are submitted for manual identity checks and are accessible to authorised Houzeey staff. Solicitor or conveyancer contact details and attestations are used to request and record review of a private-sale listing. Houzeey does not independently verify professional registration through the invitation link. Do not include confidential legal advice in a listing or review note.</p>
+            <p>ID checks are carried out by our verification partner, Didit (didit.me). When you do the check, you give your ID document and a selfie to Didit, not to Houzeey. Didit checks them, including against Australian government records, and tells Houzeey only whether you passed. Didit stores this information in the European Union (Ireland) under its own privacy policy. ID documents uploaded to Houzeey's earlier manual check are kept only until they are deleted and are accessible only to authorised Houzeey staff. Solicitor or conveyancer contact details and attestations are used to request and record review of a private-sale listing. Houzeey does not independently verify professional registration through the invitation link. Do not include confidential legal advice in a listing or review note.</p>
 
             <h2>5. Data retention</h2>
             <ul>

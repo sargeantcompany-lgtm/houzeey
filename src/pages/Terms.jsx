@@ -44,7 +44,7 @@ export default function Terms() {
             <p>Houzeey does not hold deposit or settlement funds in connection with a property sale. Buyers and sellers must arrange payments and settlement through their own legal and financial representatives.</p>
 
             <h2>8. Identity Verification</h2>
-            <p>ID documents submitted for identity verification are used solely for verification purposes and stored securely. We do not share your ID with third parties except as required by law.</p>
+            <p>Sellers verify their identity before listing, and buyers verify before registering interest, requesting an inspection or joining a live open home. ID checks are carried out by our verification partner, Didit. Houzeey receives only the result of the check and does not keep copies of your ID documents.</p>
 
             <h2>9. Prohibited Conduct</h2>
             <p>You must not:</p>

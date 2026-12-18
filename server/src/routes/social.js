@@ -4,7 +4,8 @@ import { requireAuth, optionalAuth } from '../middleware/auth.js'
 import { checkIds } from '../middleware/ids.js'
 import { createPlaybackUrls, isBucketConfigured } from '../services/videoStorage.js'
 import { notifyAndEmail } from '../notify.js'
-import { buyerCard } from '../accounts.js'
+import { buyerCard, updateProfile } from '../accounts.js'
+import { buyerStatus, pairAnswers, BUYER_PROFILE_ERROR, VERIFY_ID_ERROR } from '../buyerChecks.js'
 import { maskAddress, publicUrl } from '../publicListing.js'
 
 // Social layer for the Craft-style feed: posts, likes, comments, interest and live open homes.
@@ -191,32 +192,51 @@ router.post('/listings/:id/comments', requireAuth, async (req, res) => {
 // Active (not under offer) public listing, with what the alerts need.
 async function openListing(listingId) {
   const result = await pool.query(`
-    SELECT l.id, l.user_id, l.title, l.address, l.suburb, l.state FROM listings l
+    SELECT l.id, l.user_id, l.title, l.address, l.suburb, l.state, l.inspection_questions FROM listings l
     JOIN users u ON u.id = l.user_id ${REVIEW_JOIN}
     WHERE l.id = $1 AND ${PUBLIC_LISTING} AND l.status = 'active'
   `, [listingId])
   return result.rows[0] || null
 }
 
-// POST /api/social/listings/:id/interest — tell the owner you're interested
+// POST /api/social/listings/:id/interest { buyer_finance, buyer_settle, buyer_sell_first, answers }
+// Register your interest: needs a verified ID, the 3 standard buyer questions and an answer to
+// each of the owner's own questions. It is not an offer.
 router.post('/listings/:id/interest', requireAuth, async (req, res) => {
   try {
     const listing = await openListing(req.params.id)
     if (!listing) return res.status(404).json({ error: 'This home is no longer taking interest.' })
     if (listing.user_id === req.user.id) return res.status(400).json({ error: 'This is your own listing.' })
+
+    let buyer = await buyerStatus(req.user.id)
+    if (!buyer.verified) return res.status(403).json(VERIFY_ID_ERROR)
+
+    // The 3 standard answers live on the buyer's profile, so they're filled in next time.
+    const body = req.body || {}
+    if (['buyer_finance', 'buyer_settle', 'buyer_sell_first'].some(k => body[k] !== undefined)) {
+      const saved = await updateProfile(req.user.id, {
+        buyer_finance: body.buyer_finance, buyer_settle: body.buyer_settle, buyer_sell_first: body.buyer_sell_first,
+      })
+      if (saved.error) return res.status(400).json({ error: saved.error, field: saved.field, code: 'buyer_profile' })
+      buyer = await buyerStatus(req.user.id)
+    }
+    if (!buyer.profileDone) return res.status(400).json(BUYER_PROFILE_ERROR)
+
+    const paired = pairAnswers(listing.inspection_questions, body.answers)
+    if (paired.error) return res.status(400).json({ error: paired.error, code: paired.code })
+
     const result = await pool.query(`
-      INSERT INTO listing_interest (listing_id, user_id) VALUES ($1, $2)
-      ON CONFLICT (listing_id, user_id) DO UPDATE SET withdrawn_at = NULL
+      INSERT INTO listing_interest (listing_id, user_id, answers) VALUES ($1, $2, $3)
+      ON CONFLICT (listing_id, user_id) DO UPDATE SET withdrawn_at = NULL, answers = EXCLUDED.answers
       RETURNING (xmax = 0) AS is_new
-    `, [listing.id, req.user.id])
+    `, [listing.id, req.user.id, JSON.stringify(paired.answers)])
     res.json({ interested: true })
     // Only the first time, so switching it off and on again doesn't email the owner twice.
     if (result.rows[0].is_new) {
-      const buyer = (await pool.query('SELECT name FROM users WHERE id = $1', [req.user.id])).rows[0]
       await notifyAndEmail(listing.user_id, {
         type: 'interest',
-        title: 'A buyer is interested in your home',
-        body: `${buyer?.name || 'A buyer'} is interested in ${listing.address}, ${listing.suburb}. Send them a message or invite them to an open home.`,
+        title: 'A buyer registered interest in your home',
+        body: `${buyer.name || 'A buyer'} registered interest in ${listing.address}, ${listing.suburb}. Their ID is verified. Read their answers, then send them a message or invite them to an open home.`,
         link: `/my-listings?interest=${listing.id}`,
         buttonText: 'See interested buyers',
       })
@@ -248,7 +268,7 @@ router.get('/listings/:id/interested', requireAuth, async (req, res) => {
     if (!owner.rowCount) return res.status(404).json({ error: 'Listing not found' })
     // Name only: buyers' email and phone stay private, the owner replies through Messages.
     const result = await pool.query(`
-      SELECT li.user_id, u.name, li.created_at, ${buyerCard('u')}
+      SELECT li.user_id, u.name, li.created_at, li.answers, ${buyerCard('u')}
       FROM listing_interest li JOIN users u ON u.id = li.user_id
       WHERE li.listing_id = $1 AND li.withdrawn_at IS NULL
       ORDER BY li.created_at DESC
@@ -313,6 +333,8 @@ export function localTime(date, state) {
 // Upcoming live open homes for a listing. Live open homes are by invitation: the join link
 // only goes to the owner and the buyers they invited. The owner also gets the invite list.
 export async function liveOpenHomes(listingId, userId, isOwner) {
+  // Joining needs a verified ID, so an old invitation alone doesn't show the link.
+  const verified = !!userId && (await buyerStatus(userId)).verified
   const result = await pool.query(`
     SELECT lo.id, lo.starts_at, lo.url,
       EXISTS (SELECT 1 FROM live_open_home_invites WHERE live_id = lo.id AND user_id = $2) AS invited,
@@ -323,20 +345,20 @@ export async function liveOpenHomes(listingId, userId, isOwner) {
   `, [listingId, userId || null])
   return result.rows.map(({ invited_ids: ids, ...r }) => ({
     ...r,
-    url: isOwner || r.invited ? r.url : null,
+    url: isOwner || (r.invited && verified) ? r.url : null,
     ...(isOwner ? { invited_ids: ids } : {}),
   }))
 }
 
-// Records invitations for buyers who are interested in the listing (asking for an
-// inspection counts too). Returns the newly invited user ids.
+// Records invitations for buyers who registered interest in the listing and whose ID is
+// verified. Returns the newly invited user ids.
 async function recordInvites(liveId, listingId, userIds) {
   const ids = [...new Set((Array.isArray(userIds) ? userIds : []).map(String))]
   if (!ids.length) return []
   const { rows } = await pool.query(`
     INSERT INTO live_open_home_invites (live_id, user_id)
-    SELECT $1, li.user_id FROM listing_interest li
-    WHERE li.listing_id = $2 AND li.withdrawn_at IS NULL AND li.user_id::text = ANY($3::text[])
+    SELECT $1, li.user_id FROM listing_interest li JOIN users u ON u.id = li.user_id
+    WHERE li.listing_id = $2 AND li.withdrawn_at IS NULL AND u.verified = TRUE AND li.user_id::text = ANY($3::text[])
     ON CONFLICT DO NOTHING RETURNING user_id
   `, [liveId, listingId, ids])
   return rows.map(r => r.user_id)

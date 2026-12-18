@@ -4,7 +4,7 @@ import { api } from '../api'
 import { getSession } from '../auth'
 import './Admin.css'
 
-const TABS = ['Overview', 'Users', 'Listings', 'Verifications']
+const TABS = ['Overview', 'Users', 'Listings']
 
 export default function Admin() {
   const session = getSession()
@@ -13,7 +13,6 @@ export default function Admin() {
   const [stats, setStats] = useState(null)
   const [users, setUsers] = useState([])
   const [listings, setListings] = useState([])
-  const [verifications, setVerifications] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
@@ -26,16 +25,14 @@ export default function Admin() {
 
   async function loadAll() {
     try {
-      const [s, u, l, v] = await Promise.all([
+      const [s, u, l] = await Promise.all([
         api.admin.stats(),
         api.admin.users(),
         api.admin.listings(),
-        api.admin.verifications(),
       ])
       setStats(s)
       setUsers(u.users)
       setListings(l)
-      setVerifications(v)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -85,17 +82,6 @@ export default function Admin() {
     }
   }
 
-  async function reviewVerification(id, status) {
-    const notes = status === 'rejected' ? prompt('Reason for rejection (optional):') : null
-    try {
-      await api.admin.reviewVerification(id, status, notes)
-      setVerifications(prev => prev.filter(v => v.id !== id))
-      setSuccess(`Verification ${status}`)
-    } catch (err) {
-      setError(err.message)
-    }
-  }
-
   if (!session?.is_admin) return null
   if (loading) return <div className="container"><p className="loading-text">Loading admin panel…</p></div>
 
@@ -129,7 +115,7 @@ export default function Admin() {
               { label: 'Total Offers', val: stats.total_offers, icon: '📋' },
               { label: 'Reviews', val: stats.total_reviews, icon: '⭐' },
               { label: 'Marketing Contacts', val: stats.total_contacts, icon: '📧' },
-              { label: 'Pending Verifications', val: stats.pending_verifications, icon: '🪪', alert: stats.pending_verifications > 0 },
+              { label: 'ID checks in review at Didit', val: stats.pending_verifications, icon: '🪪', alert: stats.pending_verifications > 0 },
               { label: 'Solicitor Reviews', val: stats.pending_solicitor_reviews, icon: '⚖️', alert: stats.pending_solicitor_reviews > 0 },
               { label: 'Pending Offers', val: stats.pending_offers, icon: '⏳' },
             ].map(s => (
@@ -217,35 +203,6 @@ export default function Admin() {
           </div>
         )}
 
-        {/* VERIFICATIONS */}
-        {tab === 'Verifications' && (
-          <div className="admin-section">
-            {verifications.length === 0 ? (
-              <p className="empty-text">No pending verifications. 🎉</p>
-            ) : (
-              <div className="verif-list">
-                {verifications.map(v => (
-                  <div key={v.id} className="verif-card">
-                    <div className="verif-info">
-                      <div className="verif-name">{v.user_name} <span className="verif-role">({v.user_role})</span></div>
-                      <div className="verif-email">{v.user_email}</div>
-                      <div className="verif-doc">Document: {v.document_type}</div>
-                      <div className="verif-date">Submitted: {new Date(v.created_at).toLocaleDateString('en-AU')}</div>
-                    </div>
-                    <div className="verif-docs">
-                      {v.document_url && <a href={v.document_url} target="_blank" rel="noreferrer" className="doc-link">📄 View ID</a>}
-                      {v.selfie_url && <a href={v.selfie_url} target="_blank" rel="noreferrer" className="doc-link">🤳 View Selfie</a>}
-                    </div>
-                    <div className="verif-actions">
-                      <button className="act-btn act-green" onClick={() => reviewVerification(v.id, 'approved')}>Approve</button>
-                      <button className="act-btn act-red" onClick={() => reviewVerification(v.id, 'rejected')}>Reject</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </div>
   )

@@ -5,6 +5,7 @@ import { checkIds } from '../middleware/ids.js'
 import { notifyAndEmail } from '../notify.js'
 import { localTime, mustWatchVideo } from './social.js'
 import { buyerCard } from '../accounts.js'
+import { buyerStatus, BUYER_PROFILE_ERROR, VERIFY_ID_ERROR } from '../buyerChecks.js'
 
 // How inspections work: buyers watch the video tour, answer the three buyer questions
 // and the owner's own questions, then request a time. The owner confirms or declines.
@@ -13,7 +14,6 @@ checkIds(router, 'listingId', 'slotId', 'id')
 
 const MAX_QUESTIONS = 5
 const QUESTION_MAX = 200
-const ANSWER_MAX = 500
 const NOTE_MAX = 500
 const YEAR = 365 * 24 * 3600 * 1000
 
@@ -133,7 +133,7 @@ router.post('/listing/:listingId/slots', requireAuth, async (req, res) => {
   }
 })
 
-// PUT /api/inspections/listing/:listingId/questions { questions: [string] } — the owner's own questions
+// PUT /api/inspections/listing/:listingId/questions { questions: [string] } — the owner's own questions, answered when buyers register interest
 router.put('/listing/:listingId/questions', requireAuth, async (req, res) => {
   const list = req.body?.questions
   if (!Array.isArray(list)) return res.status(400).json({ error: 'Send a list of questions.' })
@@ -156,7 +156,7 @@ async function requestInspection(req, res, { listingId, slot, datetime }) {
   if (notes.length > NOTE_MAX) return res.status(400).json({ error: `Keep your message under ${NOTE_MAX} characters.` })
 
   const listing = (await pool.query(
-    "SELECT id, user_id, address, suburb, state, inspection_questions FROM listings WHERE id = $1 AND status = 'active'",
+    "SELECT id, user_id, address, suburb, state FROM listings WHERE id = $1 AND status = 'active'",
     [listingId]
   )).rows[0]
   if (!listing) return res.status(404).json({ error: 'This home is not taking inspection requests.' })
@@ -166,16 +166,20 @@ async function requestInspection(req, res, { listingId, slot, datetime }) {
     return res.status(403).json({ error: 'Watch the video tour of this home before requesting an inspection.', code: 'watch_video' })
   }
 
-  const buyer = (await pool.query('SELECT name, buyer_finance, buyer_settle, buyer_sell_first FROM users WHERE id = $1', [req.user.id])).rows[0]
-  if (!buyer.buyer_finance || !buyer.buyer_settle || buyer.buyer_sell_first === null) {
-    return res.status(400).json({ error: 'Answer the three buyer questions first: finance, settlement and whether you need to sell first.', code: 'buyer_profile' })
-  }
+  const buyer = await buyerStatus(req.user.id)
+  if (!buyer.verified) return res.status(403).json(VERIFY_ID_ERROR)
 
-  const questions = Array.isArray(listing.inspection_questions) ? listing.inspection_questions : []
-  const given = Array.isArray(req.body?.answers) ? req.body.answers : []
-  const answers = questions.map((q, i) => ({ q, a: String(given[i] ?? '').trim() }))
-  if (answers.some(x => !x.a)) return res.status(400).json({ error: "Answer each of the owner's questions.", code: 'answers' })
-  if (answers.some(x => x.a.length > ANSWER_MAX)) return res.status(400).json({ error: `Keep each answer under ${ANSWER_MAX} characters.`, code: 'answers' })
+  // Buyers register interest first (the 3 standard questions and the owner's own questions).
+  // Their answers go with the request so the owner sees them in one place.
+  const interest = (await pool.query(
+    'SELECT answers FROM listing_interest WHERE listing_id = $1 AND user_id = $2 AND withdrawn_at IS NULL',
+    [listing.id, req.user.id]
+  )).rows[0]
+  if (!interest) {
+    return res.status(403).json({ error: 'Register your interest in this home first, then request an inspection.', code: 'register_interest' })
+  }
+  if (!buyer.profileDone) return res.status(400).json(BUYER_PROFILE_ERROR)
+  const answers = Array.isArray(interest.answers) ? interest.answers : []
 
   const active = await pool.query(`
     SELECT 1 FROM inspections
@@ -191,12 +195,6 @@ async function requestInspection(req, res, { listingId, slot, datetime }) {
     VALUES ($1, $2, $3, $4, $5, $6, $7, 'requested') RETURNING *
   `, [slot?.id || null, listing.id, listing.user_id, req.user.id, when, notes || null, JSON.stringify(answers)])).rows[0]
 
-  // Asking for an inspection also counts as interest, so the owner can invite them to a live open home.
-  await pool.query(`
-    INSERT INTO listing_interest (listing_id, user_id) VALUES ($1, $2)
-    ON CONFLICT (listing_id, user_id) DO UPDATE SET withdrawn_at = NULL
-  `, [listing.id, req.user.id])
-
   res.status(201).json(created)
 
   await notifyAndEmail(listing.user_id, {
@@ -208,7 +206,7 @@ async function requestInspection(req, res, { listingId, slot, datetime }) {
   })
 }
 
-// POST /api/inspections/book/:slotId { answers, notes } — request one of the owner's times
+// POST /api/inspections/book/:slotId { notes } — request one of the owner's times
 router.post('/book/:slotId', requireAuth, async (req, res) => {
   try {
     const slot = (await pool.query('SELECT * FROM inspection_slots WHERE id = $1', [req.params.slotId])).rows[0]
@@ -222,7 +220,7 @@ router.post('/book/:slotId', requireAuth, async (req, res) => {
   }
 })
 
-// POST /api/inspections/request/:listingId { datetime, answers, notes } — suggest your own time
+// POST /api/inspections/request/:listingId { datetime, notes } — suggest your own time
 router.post('/request/:listingId', requireAuth, async (req, res) => {
   const datetime = futureDate(req.body?.datetime)
   if (!datetime) return res.status(400).json({ error: 'Choose a time in the next 12 months.' })
