@@ -26,7 +26,7 @@ export default defineRailway(() => {
   const houzeey = service("houzeey", {
     source: github("sargeantcompany-lgtm/houzeey", { branch: "master", checkSuites: false }),
     build: { builder: "RAILPACK", buildCommand: "npm run build" },
-    start: "npx serve -s dist -l $PORT",
+    start: "node web-server.js",
     healthcheck: "/",
     replicas: { "asia-southeast1-eqsg3a": 1 },
     domains: ["www.houzeey.com"],
