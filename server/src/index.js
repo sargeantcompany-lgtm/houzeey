@@ -23,6 +23,7 @@ import solicitorReviewRoutes from './routes/solicitorReviews.js'
 import videoRoutes from './routes/videos.js'
 import socialRoutes from './routes/social.js'
 import { checkEmailConnection } from './email.js'
+import idCheckRoutes, { diditWebhook } from './routes/idCheck.js'
 import { checkIds } from './middleware/ids.js'
 import { runMigrations } from './migrations.js'
 import { createDownloadUrl } from './services/videoStorage.js'
@@ -446,6 +447,9 @@ app.use(cors({
 
 app.use(generalLimiter)
 
+// Didit's webhook needs the exact bytes to check its signature, so it is read before the JSON parser.
+app.post('/api/webhooks/didit', express.raw({ type: '*/*', limit: '2mb' }), diditWebhook)
+
 app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 
@@ -460,6 +464,7 @@ app.use('/api/users', userRoutes)
 app.use('/api/saved', savedRoutes)
 app.use('/api/reviews', reviewRoutes)
 app.use('/api/identity', identityRoutes)
+app.use('/api/id-check', idCheckRoutes)
 app.use('/api/inspections', inspectionRoutes)
 app.use('/api/offers', offerRoutes)
 app.use('/api/settlement', settlementRoutes)

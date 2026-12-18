@@ -167,6 +167,12 @@ export const api = {
     submit: (formData) => post('/api/identity', formData),
   },
 
+  // Quick ID check through Didit
+  idCheck: {
+    start: () => post('/api/id-check/didit/start', {}),
+    status: () => get('/api/id-check/didit/status'),
+  },
+
   solicitorReviews: {
     get: (token) => get(`/api/solicitor-reviews/${encodeURIComponent(token)}`),
     submit: (token, data) => post(`/api/solicitor-reviews/${encodeURIComponent(token)}`, data),

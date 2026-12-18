@@ -25,7 +25,7 @@ router.get('/stats', requireAuth, requireAdmin, async (req, res) => {
     ])
 
     const pendingVerifications = await pool.query(
-      "SELECT COUNT(*) FROM identity_verifications WHERE status = 'pending'"
+      "SELECT COUNT(*) FROM identity_verifications WHERE status = 'pending' AND method = 'upload'"
     )
     const pendingOffers = await pool.query(
       "SELECT COUNT(*) FROM offers WHERE status = 'pending'"
@@ -202,7 +202,7 @@ router.get('/verifications', requireAuth, requireAdmin, async (req, res) => {
       SELECT iv.*, u.name AS user_name, u.email AS user_email, u.role AS user_role
       FROM identity_verifications iv
       JOIN users u ON iv.user_id = u.id
-      WHERE iv.status = 'pending'
+      WHERE iv.status = 'pending' AND iv.method = 'upload'
       ORDER BY iv.created_at ASC
     `)
     res.json(result.rows.map(({ document_id, selfie_id, ...row }) => ({

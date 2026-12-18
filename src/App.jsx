@@ -58,6 +58,7 @@ export default function App() {
             <Route path="/messages" element={signedIn(<Messages />)} />
             <Route path="/dashboard" element={signedIn(<Dashboard />)} />
             <Route path="/verify-identity" element={signedIn(<VerifyIdentity />)} />
+            <Route path="/verify-identity/done" element={signedIn(<VerifyIdentity />)} />
             <Route path="/inspections/:listingId" element={signedIn(<Inspections />)} />
             <Route path="/offers" element={signedIn(<Offers />)} />
             <Route path="/offers/:listingId" element={signedIn(<Offers />)} />

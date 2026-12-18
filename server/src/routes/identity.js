@@ -9,7 +9,7 @@ const router = Router()
 const DOCUMENT_TYPES = new Set(['passport', 'drivers_licence', 'proof_of_age'])
 
 // The documents themselves are only ever shown to admins, so applicants get the status only.
-const PUBLIC_FIELDS = 'id, document_type, status, notes, created_at, reviewed_at'
+const PUBLIC_FIELDS = 'id, method, document_type, status, provider_status, notes, created_at, reviewed_at'
 
 // GET /api/identity/me — get my verification status
 router.get('/me', requireAuth, async (req, res) => {

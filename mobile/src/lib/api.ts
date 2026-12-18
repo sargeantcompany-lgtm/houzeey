@@ -119,7 +119,12 @@ export type MyListing = Listing & {
   enquiries: string | number;
 };
 
-export type IdentityCheck = { status: 'pending' | 'approved' | 'rejected'; notes?: string | null };
+export type IdentityCheck = {
+  status: 'pending' | 'approved' | 'rejected';
+  method?: 'upload' | 'didit';
+  provider_status?: string | null;
+  notes?: string | null;
+};
 
 export const api = {
   auth: {
@@ -159,6 +164,11 @@ export const api = {
   identity: {
     me: () => get<IdentityCheck | null>('/api/identity/me'),
     submit: (form: FormData) => post('/api/identity', form),
+  },
+  // Quick ID check through Didit
+  idCheck: {
+    start: () => post<{ url: string; session_id: string; callback: string }>('/api/id-check/didit/start', {}),
+    status: () => get<IdentityCheck | null>('/api/id-check/didit/status'),
   },
   startConversation: (listingId: string, recipientId: string, message: string) =>
     post<{ conversation_id: string }>('/api/conversations', { listing_id: listingId, recipient_id: recipientId, message }),
