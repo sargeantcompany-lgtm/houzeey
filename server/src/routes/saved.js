@@ -2,6 +2,7 @@ import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
 import { checkIds } from '../middleware/ids.js'
+import { maskAddress } from '../publicListing.js'
 
 const router = Router()
 checkIds(router, 'listing_id')
@@ -26,7 +27,7 @@ router.get('/', requireAuth, async (req, res) => {
         AND u.role IN ('buyer', 'seller') AND u.verified = TRUE AND sr.status = 'approved'
       ORDER BY sl.created_at DESC
     `, [req.user.id])
-    res.json(result.rows)
+    res.json(result.rows.map(l => maskAddress(l, req.user.id)))
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Failed to fetch saved listings' })

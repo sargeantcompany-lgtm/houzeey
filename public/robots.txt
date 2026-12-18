@@ -1,0 +1,23 @@
+# Houzeey: public listing, suburb and guide pages are open to search engines and AI assistants.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /marketing
+Disallow: /dashboard
+Disallow: /messages
+Disallow: /offers
+Disallow: /settlement
+Disallow: /profile
+Disallow: /my-listings
+Disallow: /saved
+Disallow: /notifications
+Disallow: /inspections
+Disallow: /verify-identity
+Disallow: /sell
+Disallow: /solicitor-review
+Disallow: /reset-password
+Disallow: /forgot-password
+Disallow: /unsubscribe
+Disallow: /listing/*/edit
+
+Sitemap: https://www.houzeey.com/sitemap.xml

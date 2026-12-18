@@ -34,14 +34,15 @@ export default function EditListing() {
         price_display: l.price_display || 'exact',
         price_max: l.price_max ?? '',
         status: l.status || 'active',
+        show_address: Boolean(l.show_address),
       })
       setLoading(false)
     }).catch(() => setLoading(false))
   }, [id])
 
   function handleChange(e) {
-    const { name, value } = e.target
-    setForm(f => ({ ...f, [name]: value }))
+    const { name, value, type, checked } = e.target
+    setForm(f => ({ ...f, [name]: type === 'checkbox' ? checked : value }))
   }
 
   async function handleSave(e) {
@@ -67,6 +68,7 @@ export default function EditListing() {
         price_display: form.price_display,
         price_max: form.price_max || null,
         status: form.status,
+        show_address: form.show_address,
       }
       await api.listings.update(id, payload)
       setSuccess(true)
@@ -128,6 +130,10 @@ export default function EditListing() {
               <label className="full">
                 Street address
                 <input type="text" name="address" value={form.address} onChange={handleChange} placeholder="12 Maple Street" />
+              </label>
+              <label className="full" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontWeight: 400 }}>
+                <input type="checkbox" name="show_address" checked={form.show_address} onChange={handleChange} style={{ width: 'auto', marginTop: 4 }} />
+                <span>Show my house number on the public listing. If you leave this off, buyers and Google see only the street and suburb.</span>
               </label>
               <div className="field-row">
                 <label>

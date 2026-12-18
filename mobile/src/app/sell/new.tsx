@@ -27,6 +27,7 @@ type Form = {
   price: string; priceMax: string; priceDisplay: 'exact' | 'range' | 'contact'; features: string[];
   solicitor_name: string; solicitor_firm: string; solicitor_email: string; solicitor_phone: string;
   solicitor_registration_number: string; solicitor_state: string; confirm: boolean;
+  showAddress: boolean;
 };
 
 function Chips<T extends string>({ options, value, onChange, label }: { options: readonly { value: T; label: string }[]; value: T | T[]; onChange: (v: T) => void; label?: string }) {
@@ -66,7 +67,7 @@ export default function NewListingScreen() {
   const [form, setForm] = useState<Form>({
     address: '', suburb: '', state: 'NSW', postcode: '', propertyType: 'house',
     beds: 3, baths: 2, cars: 1, size: '', headline: '', description: '',
-    price: '', priceMax: '', priceDisplay: 'exact', features: [],
+    price: '', priceMax: '', priceDisplay: 'exact', features: [], showAddress: false,
     solicitor_name: '', solicitor_firm: '', solicitor_email: '', solicitor_phone: '',
     solicitor_registration_number: '', solicitor_state: 'NSW', confirm: false,
   });
@@ -138,6 +139,7 @@ export default function NewListingScreen() {
         fd.append('property_type', form.propertyType);
         fd.append('title', (form.headline.trim() || autoTitle).slice(0, 120));
         fd.append('address', form.address.trim());
+        fd.append('show_address', form.showAddress ? 'true' : 'false');
         fd.append('suburb', form.suburb.trim());
         fd.append('state', form.state);
         fd.append('postcode', form.postcode.trim());
@@ -204,6 +206,10 @@ export default function NewListingScreen() {
         {step === 0 && (
           <>
             <Field label="Street address" value={form.address} onChangeText={v => set('address', v)} placeholder="e.g. 27 Wattle Ave" autoComplete="street-address" textContentType="streetAddressLine1" />
+            <View style={styles.confirm}>
+              <Switch value={form.showAddress} onValueChange={v => set('showAddress', v)} trackColor={{ true: colors.brand }} />
+              <Text style={styles.confirmText}>Show my house number on the public listing. If this is off, buyers and Google see only the street and suburb.</Text>
+            </View>
             <Field label="Suburb" value={form.suburb} onChangeText={v => set('suburb', v)} textContentType="addressCity" />
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 1 }}>

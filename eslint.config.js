@@ -31,7 +31,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['server/**/*.js', 'worker/**/*.js'],
+    files: ['server/**/*.js', 'worker/**/*.js', 'web-server.js'],
     languageOptions: {
       globals: globals.node,
     },

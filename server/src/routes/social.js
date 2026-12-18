@@ -5,6 +5,7 @@ import { checkIds } from '../middleware/ids.js'
 import { createPlaybackUrls, isBucketConfigured } from '../services/videoStorage.js'
 import { notifyAndEmail } from '../notify.js'
 import { buyerCard } from '../accounts.js'
+import { maskAddress, publicUrl } from '../publicListing.js'
 
 // Social layer for the Craft-style feed: posts, likes, comments, interest and live open homes.
 const router = Router()
@@ -46,7 +47,7 @@ router.get('/feed', optionalAuth, async (req, res) => {
     const result = await pool.query(`
       SELECT l.id, l.user_id, l.title, l.description, l.address, l.suburb, l.state, l.postcode,
         l.property_type, l.price, l.price_max, l.price_display, l.beds, l.baths, l.cars,
-        l.land_size, l.status, l.features, l.created_at,
+        l.land_size, l.status, l.features, l.created_at, l.show_address,
         u.name AS seller_name,
         v.mp4_key, v.thumb_key,
         COALESCE((SELECT array_agg(url ORDER BY display_order) FROM listing_images WHERE listing_id = l.id AND NOT is_private), '{}') AS images,
@@ -87,7 +88,7 @@ router.get('/feed', optionalAuth, async (req, res) => {
         }
       }
       const { mp4_key: _m, thumb_key: _t, ...listing } = row
-      return { ...listing, video }
+      return { ...maskAddress(listing, req.user?.id), public_url: publicUrl(listing), video }
     }))
     res.json({ posts, hasMore: posts.length === limit })
   } catch (error) {

@@ -160,7 +160,8 @@ export async function toggleSave(id, navigate) {
 export function resetSaved() { savedIds = new Set(); savedLoaded = false; emit() }
 
 export async function shareListing(l) {
-  const link = `${window.location.origin}/listing/${l.id}`
+  // The public page (readable by Google and link previews) when the API gives one.
+  const link = l.public_url || `${window.location.origin}/listing/${l.id}`
   try {
     if (navigator.share) await navigator.share({ title: fullAddress(l), text: priceText(l), url: link })
     else { await navigator.clipboard.writeText(link); toast('Link copied') }

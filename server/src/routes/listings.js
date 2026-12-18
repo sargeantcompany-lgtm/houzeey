@@ -10,6 +10,10 @@ import { saveImage } from '../services/imageStorage.js'
 import { createPlaybackUrls, isBucketConfigured } from '../services/videoStorage.js'
 import { escapeHtml, sendEmail, siteUrl } from '../email.js'
 import { liveOpenHomes } from './social.js'
+import { maskAddress, publicUrl } from '../publicListing.js'
+
+// Form fields arrive as strings; undefined means "not sent".
+const parseShowAddress = v => v === undefined ? null : [true, 'true', '1', 'on', 'yes'].includes(v)
 
 const router = Router()
 checkIds(router, 'id')
@@ -134,7 +138,7 @@ router.get('/', optionalAuth, async (req, res) => {
     )
 
     res.json({
-      listings: result.rows,
+      listings: result.rows.map(l => maskAddress(l, req.user?.id)),
       total: parseInt(countResult.rows[0].count),
       limit: limitFilter.value,
       offset: offsetFilter.value,
@@ -165,7 +169,7 @@ router.get('/my', requireAuth, async (req, res) => {
       WHERE l.user_id = $1 AND l.type = 'sale' AND u.role IN ('buyer', 'seller')
       ORDER BY l.created_at DESC
     `, [req.user.id])
-    res.json(result.rows)
+    res.json(result.rows.map(l => ({ ...l, public_url: publicUrl(l) })))
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Failed to fetch your listings' })
@@ -196,9 +200,11 @@ router.get('/:id', optionalAuth, async (req, res) => {
     if (result.rows.length === 0) return res.status(404).json({ error: 'Listing not found' })
 
     const listing = result.rows[0]
+    listing.public_url = publicUrl(listing)
+    maskAddress(listing, req.user?.id)
 
     const images = await pool.query(
-      'SELECT id, url, display_order FROM listing_images WHERE listing_id = $1 ORDER BY display_order',
+      'SELECT id, url, display_order FROM listing_images WHERE listing_id = $1 AND NOT is_private ORDER BY display_order',
       [req.params.id]
     )
     listing.images = images.rows
@@ -315,13 +321,14 @@ router.post('/', requireAuth, upload.array('images', 20), [
     const result = await client.query(`
       INSERT INTO listings
         (user_id, type, property_type, title, address, suburb, state, postcode,
-         beds, baths, cars, land_size, description, price, price_display, price_max, features, status)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'pending_review')
+         beds, baths, cars, land_size, description, price, price_display, price_max, features, show_address, status)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'pending_review')
       RETURNING *
     `, [
       req.user.id, type, property_type, title, address, suburb, state, postcode,
       beds || null, baths || null, cars || null, land_size || null,
       description, price, price_display || 'exact', price_max || null, parseFeatures(req.body.features),
+      parseShowAddress(req.body.show_address) === true,
     ])
 
     listing = result.rows[0]
@@ -570,12 +577,13 @@ router.put('/:id', requireAuth, upload.array('images', 20), async (req, res) => 
         price_display = COALESCE($14, price_display),
         price_max = COALESCE($15, price_max),
         status = CASE WHEN $16::boolean THEN 'pending_review' ELSE COALESCE($17, status) END,
+        show_address = COALESCE($19::boolean, show_address),
         updated_at = NOW()
       WHERE id = $18
       RETURNING *
     `, [type, property_type, title, address, suburb, state, postcode,
         beds, baths, cars, land_size, description, price, price_display, price_max, propertyChanged, requestedStatus || null,
-        req.params.id])
+        req.params.id, parseShowAddress(req.body.show_address)])
 
     updatedListing = result.rows[0]
 

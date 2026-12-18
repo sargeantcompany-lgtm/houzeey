@@ -31,7 +31,7 @@ export default function Sell() {
   const [form, setForm] = useState({
     address: '', suburb: '', state: 'NSW', postcode: '', propertyType: 'house',
     beds: '3', baths: '2', cars: '1', size: '', headline: '', description: '',
-    price: '', priceMax: '', priceDisplay: 'exact', features: [],
+    price: '', priceMax: '', priceDisplay: 'exact', features: [], showAddress: false,
     solicitor_name: '', solicitor_firm: '', solicitor_email: '', solicitor_phone: '',
     solicitor_registration_number: '', solicitor_state: 'NSW', confirm: false,
   })
@@ -143,6 +143,7 @@ export default function Sell() {
         fd.append('property_type', form.propertyType)
         fd.append('title', (form.headline.trim() || autoTitle).slice(0, 120))
         fd.append('address', form.address.trim())
+        fd.append('show_address', form.showAddress ? 'true' : 'false')
         fd.append('suburb', form.suburb.trim())
         fd.append('state', form.state)
         fd.append('postcode', form.postcode.trim())
@@ -224,6 +225,7 @@ export default function Sell() {
                 <legend>Where is the property?</legend>
                 <div className="field-grid">
                   <label className="field span-2"><span>Street address</span><input name="address" {...invalid('address')} value={form.address} onChange={set} placeholder="e.g. 12 Banksia Street" autoComplete="street-address" required />{problem('address')}</label>
+                  <label className="check-line span-2"><input type="checkbox" name="showAddress" checked={form.showAddress} onChange={set} /> Show my house number on the public listing. If you leave this off, buyers and Google see only the street and suburb.</label>
                   <label className="field"><span>Suburb</span><input name="suburb" {...invalid('suburb')} value={form.suburb} onChange={set} autoComplete="address-level2" required />{problem('suburb')}</label>
                   <label className="field"><span>State</span><select name="state" {...invalid('state')} value={form.state} onChange={set}>{STATES.map(s => <option key={s}>{s}</option>)}</select>{problem('state')}</label>
                   <label className="field"><span>Postcode</span><input name="postcode" {...invalid('postcode')} value={form.postcode} onChange={set} inputMode="numeric" maxLength={4} autoComplete="postal-code" required />{problem('postcode')}</label>

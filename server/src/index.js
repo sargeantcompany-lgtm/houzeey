@@ -24,6 +24,8 @@ import videoRoutes from './routes/videos.js'
 import socialRoutes from './routes/social.js'
 import { checkEmailConnection } from './email.js'
 import idCheckRoutes, { diditWebhook } from './routes/idCheck.js'
+import seoRoutes from './routes/seo.js'
+import feedRoutes from './routes/feeds.js'
 import { checkIds } from './middleware/ids.js'
 import { runMigrations } from './migrations.js'
 import { createDownloadUrl } from './services/videoStorage.js'
@@ -426,7 +428,7 @@ const authLimiter = rateLimit({
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 1500,
-  skip: req => req.path.startsWith('/api/images/') || req.path === '/health',
+  skip: req => req.path.startsWith('/api/images/') || req.path.startsWith('/api/seo/') || req.path === '/health',
   message: { error: 'Too many requests, please slow down.' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -446,6 +448,11 @@ app.use(cors({
 }))
 
 app.use(generalLimiter)
+
+// Public listing pages and the sitemap. Most requests come through the website's server
+// (one IP, which caches them), so they get their own, larger allowance.
+const seoLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 6000, standardHeaders: true, legacyHeaders: false })
+app.use('/api/seo', seoLimiter, seoRoutes)
 
 // Didit's webhook needs the exact bytes to check its signature, so it is read before the JSON parser.
 app.post('/api/webhooks/didit', express.raw({ type: '*/*', limit: '2mb' }), diditWebhook)
@@ -475,6 +482,7 @@ app.use('/api/support', supportRoutes)
 app.use('/api/solicitor-reviews', solicitorReviewRoutes)
 app.use('/api/videos', videoRoutes)
 app.use('/api/social', socialRoutes)
+app.use('/api/feeds', feedRoutes)
 
 checkIds(app, 'id')
 
