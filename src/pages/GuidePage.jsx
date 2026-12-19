@@ -1,12 +1,23 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { getSession } from '../auth'
-import { findGuide, textParts } from '../guidePages'
+import { blocks, findGuide, publicView, textParts } from '../guidePages'
 import NotFound from './NotFound'
 import './GuidePage.css'
 
 function Rich({ text }) {
-  return textParts(text).map((p, i) => (p.href ? <Link key={i} to={p.href}>{p.text}</Link> : <span key={i}>{p.text}</span>))
+  return textParts(text).map((p, i) => (p.href ? <Link key={i} to={p.href}>{p.text}</Link> : p.em ? <em key={i}>{p.text}</em> : <span key={i}>{p.text}</span>))
+}
+
+function Blocks({ value, first }) {
+  return blocks(value).map((b, i) => (typeof b === 'string'
+    ? <p key={i} className={first || undefined}><Rich text={b} /></p>
+    : <ol key={i} className="guide-list">{b.ol.map((t, j) => <li key={j}><Rich text={t} /></li>)}</ol>))
+}
+
+// Admins see held items with the reason; everyone else never sees them.
+function Held({ reason }) {
+  return reason ? <p className="guide-held" role="note">HELD, not shown to the public: {reason}</p> : null
 }
 
 const money = n => '$' + Math.round(n).toLocaleString('en-AU')
@@ -44,9 +55,10 @@ function CommissionCalculator() {
 
 export default function GuidePage() {
   const { pathname } = useLocation()
-  const guide = findGuide(pathname)
+  const found = findGuide(pathname)
   const isAdmin = !!getSession()?.is_admin
-  if (!guide || (!guide.approved && !isAdmin)) return <NotFound />
+  if (!found || (!found.approved && !isAdmin)) return <NotFound />
+  const guide = isAdmin ? found : publicView(found)
 
   return (
     <article className="guide-page">
@@ -58,32 +70,35 @@ export default function GuidePage() {
       <div className="container guide-page-body">
         <p className="guide-page-updated">Last updated {guide.updated}</p>
         <h1>{guide.title}</h1>
-        {guide.answer.map((p, i) => <p key={i} className="guide-page-answer"><Rich text={p} /></p>)}
+        <Blocks value={guide.answer} first="guide-page-answer" />
 
         {guide.kind === 'calculator' && <CommissionCalculator />}
 
         {guide.steps && (
           <ol className="guide-steps">
             {guide.steps.map(s => (
-              <li key={s.name}>
+              <li key={s.name} className={s.hold ? 'guide-is-held' : undefined}>
+                <Held reason={s.hold} />
                 <h2>{s.name}</h2>
                 <p><Rich text={s.text} /></p>
+                {s.list && <ul>{s.list.map(t => <li key={t}><Rich text={t} /></li>)}</ul>}
               </li>
             ))}
           </ol>
         )}
 
         {guide.faqs && guide.faqs.map(f => (
-          <section key={f.q} className="guide-faq">
+          <section key={f.q} className={'guide-faq' + (f.hold ? ' guide-is-held' : '')}>
+            <Held reason={f.hold} />
             <h2>{f.q}</h2>
-            <p><Rich text={f.a} /></p>
+            <Blocks value={f.a} />
           </section>
         ))}
 
         {(guide.sections || []).map(s => (
           <section key={s.heading}>
             <h2>{s.heading}</h2>
-            {s.paragraphs.map((p, i) => <p key={i}><Rich text={p} /></p>)}
+            <Blocks value={s.paragraphs} />
           </section>
         ))}
 

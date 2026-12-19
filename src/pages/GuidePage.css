@@ -72,3 +72,9 @@
 .guide-admin-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: .9rem; }
 .guide-admin-table th, .guide-admin-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 @media (max-width: 700px) { .guide-admin-table th:nth-child(4), .guide-admin-table td:nth-child(4) { display: none; } }
+
+.guide-list { padding-left: 1.4em; margin: 0 0 1em; }
+.guide-list li { margin-bottom: 0.4em; }
+.guide-steps ul { padding-left: 1.2em; margin: 0.4em 0 0; }
+.guide-is-held { outline: 2px dashed #d97706; outline-offset: 6px; border-radius: 4px; opacity: 0.85; }
+.guide-held { background: #fef3c7; color: #78350f; font-size: 0.9rem; font-weight: 600; padding: 6px 10px; border-radius: 6px; margin: 0 0 8px; }
