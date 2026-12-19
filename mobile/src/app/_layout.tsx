@@ -25,6 +25,7 @@ function RootStack() {
       }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="listing/[id]" options={{ title: '' }} />
+      <Stack.Screen name="live/[id]" options={{ title: 'Live open home' }} />
       <Stack.Screen name="login" options={{ presentation: 'modal', title: 'Log in' }} />
       <Stack.Screen name="register" options={{ presentation: 'modal', title: 'Create account' }} />
       <Stack.Screen name="forgot-password" options={{ presentation: 'modal', title: 'Forgot password' }} />

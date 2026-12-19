@@ -51,7 +51,8 @@ export default function Terms() {
             <ul>
               <li>Post fraudulent, misleading or deceptive listings</li>
               <li>Engage in property fraud, scams or similar conduct</li>
-              <li>Harass, threaten or abuse other users</li>
+              <li>Harass, threaten or abuse other users, including in live open home chats</li>
+              <li>Record or share another person&apos;s live open home without the owner&apos;s permission</li>
               <li>Attempt to circumvent the platform's security measures</li>
               <li>Use automated scraping tools without written permission</li>
               <li>Use the platform for money laundering or other illegal purposes</li>

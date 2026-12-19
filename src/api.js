@@ -171,6 +171,20 @@ export const api = {
     inviteLive: (id, liveId, userIds) => post(`/api/social/listings/${id}/live/${liveId}/invite`, { user_ids: userIds }),
   },
 
+  // Houzeey Live rooms (owner streams from the browser, invited buyers watch and chat)
+  live: {
+    config: () => get('/api/live/config'),
+    get: (liveId) => get(`/api/live/${liveId}`),
+    start: (liveId) => post(`/api/live/${liveId}/start`, {}),
+    end: (liveId) => post(`/api/live/${liveId}/end`, {}),
+    chat: (liveId, after = 0) => get(`/api/live/${liveId}/chat?after=${after}`),
+    send: (liveId, body) => post(`/api/live/${liveId}/chat`, { body }),
+    hide: (liveId, messageId) => del(`/api/live/${liveId}/chat/${messageId}`),
+    block: (liveId, userId) => post(`/api/live/${liveId}/block`, { user_id: userId }),
+    unblock: (liveId, userId) => del(`/api/live/${liveId}/block/${userId}`),
+    report: (liveId, reason, messageId) => post(`/api/live/${liveId}/report`, { reason, ...(messageId ? { message_id: messageId } : {}) }),
+  },
+
   saved: {
     list: () => get('/api/saved'),
     save: (listingId) => post(`/api/saved/${listingId}`),

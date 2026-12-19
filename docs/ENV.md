@@ -91,3 +91,16 @@ See Railway's official [Storage Buckets](https://docs.railway.com/storage-bucket
 - The worker downloads to a temporary directory, rejects videos longer than the configured duration, and creates a 720×1280 H.264/AAC MP4 plus JPG thumbnail with FFmpeg.
 - The API exposes private playback only for active listings that have passed the existing solicitor review, using signed `GET` URLs that expire after six hours.
 - The worker stores a useful error and marks the video `failed` if processing fails. Temporary files are removed after the job.
+
+## Houzeey Live (Cloudflare Stream)
+
+Set these on the API service (`handsome-upliftment`) only. Never put them in code, git or chat. Until both required values are set, Houzeey Live stays switched off and owners only see the Zoom/Meet link option.
+
+| Variable | Required | What it is |
+|---|---|---|
+| `CLOUDFLARE_ACCOUNT_ID` | Yes | The Cloudflare account ID (Cloudflare dashboard → Stream → right-hand side). |
+| `CLOUDFLARE_STREAM_TOKEN` | Yes | An API token with the **Stream: Edit** permission for that account. |
+| `CLOUDFLARE_STREAM_SIGNING_KEY_ID` | Optional | Signing key `id`, so buyers' playback links expire after a few hours. |
+| `CLOUDFLARE_STREAM_SIGNING_KEY_PEM` | Optional | The base64 `pem` Cloudflare returns with that signing key (shown only once). |
+
+How it works: the owner streams from their phone's browser (WebRTC/WHIP) to a live input made for that live open home; invited, ID-verified buyers watch with WebRTC (WHEP) on the website or in the app. Cloudflare does not record WebRTC streams, so there is no automatic replay. Each live input is deleted when the owner ends or removes the live open home. Cost: $1 per 1,000 minutes watched.

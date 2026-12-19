@@ -285,7 +285,9 @@ export default function ListingDetail() {
                   {liveHomes.map(lo => (
                     <li key={lo.id}>
                       <span className="live-dot" aria-hidden="true" /><span>{liveWhen(lo.starts_at)}</span>
-                      {lo.url
+                      {lo.room
+                        ? <Link className={`btn btn-sm ${lo.live_status === 'live' ? 'btn-primary' : 'btn-outline'}`} to={`/live/${lo.id}`}>{lo.live_status === 'live' ? (isOwner ? 'Back to live' : 'Watch live now') : isOwner ? 'Go live' : "You're invited · Watch in Houzeey"}</Link>
+                        : lo.url
                         ? <a className={`btn btn-sm ${isLiveNow(lo.starts_at) ? 'btn-primary' : 'btn-outline'}`} href={lo.url} target="_blank" rel="noopener noreferrer">{isLiveNow(lo.starts_at) ? 'Join now' : isOwner ? 'Your link' : "You're invited · Join link"}</a>
                         : <span className="muted">By invitation</span>}
                     </li>
@@ -293,7 +295,9 @@ export default function ListingDetail() {
                 </ul>
                 <p className="muted">{isOwner
                   ? <>Only the buyers you invite see the link. <Link to={`/inspections/${listing.id}#live`}>Invite buyers</Link></>
-                  : liveHomes.some(lo => lo.url)
+                  : liveHomes.some(lo => lo.room)
+                    ? "The owner walks through the home live on video. Watch and ask questions in the chat, right here in Houzeey."
+                    : liveHomes.some(lo => lo.url)
                     ? "The owner walks through the home live on video, and you can ask questions in the chat as they go. The link opens in the video app the owner chose."
                     : "The owner invites serious buyers to walk through the home live on video. Register your interest so the owner can invite you."}</p>
               </> : !replays.length && <p className="muted">Invite serious buyers to a live walk-through on Zoom, Google Meet, YouTube, Facebook or Instagram. <Link to={`/inspections/${listing.id}#live`}>Add a live open home</Link></p>}

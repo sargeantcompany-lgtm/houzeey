@@ -13,6 +13,7 @@ import NotFound from './pages/NotFound'
 const Tours = lazy(() => import('./pages/Tours'))
 const Guides = lazy(() => import('./pages/Guides'))
 const GuidePage = lazy(() => import('./pages/GuidePage'))
+const LiveRoom = lazy(() => import('./pages/LiveRoom'))
 const Sell = lazy(() => import('./pages/Sell'))
 const EditListing = lazy(() => import('./pages/EditListing'))
 const MyListings = lazy(() => import('./pages/MyListings'))
@@ -71,6 +72,7 @@ export default function App() {
             <Route path="/verify-identity" element={signedIn(<VerifyIdentity />)} />
             <Route path="/verify-identity/done" element={signedIn(<VerifyIdentity />)} />
             <Route path="/inspections/:listingId" element={signedIn(<Inspections />)} />
+            <Route path="/live/:liveId" element={signedIn(<LiveRoom />)} />
             <Route path="/offers" element={signedIn(<Offers />)} />
             <Route path="/offers/:listingId" element={signedIn(<Offers />)} />
             <Route path="/offers/view/:offerId" element={signedIn(<Offers />)} />

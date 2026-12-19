@@ -24,6 +24,7 @@ export default function Privacy() {
               <li><strong>Saved searches and email choices:</strong> the suburbs, price and home size you save in Smart Match, and whether you asked us to email you matching homes</li>
               <li><strong>Sharing:</strong> links to social media posts you send us so we can confirm your share</li>
               <li><strong>Buyer&apos;s agents:</strong> if you join our buyer&apos;s agent network, your name, agency, licence number, email, phone and the areas you cover. We use these only to check your licence and email you listings, and you can unsubscribe at any time</li>
+              <li><strong>Live open homes:</strong> questions and answers typed in a Houzeey Live chat, and any reports you send about a live open home. Houzeey does not record Houzeey Live video</li>
               <li><strong>Technical data:</strong> IP address, browser type, device information, session logs</li>
             </ul>
 
@@ -42,7 +43,7 @@ export default function Privacy() {
             <p>We do not sell your personal information. We may share it with:</p>
             <ul>
               <li><strong>Other users:</strong> Your name, listing data, and publicly visible profile information is shown to other users as necessary for transactions</li>
-              <li><strong>Service providers:</strong> Cloud hosting (Railway) and email delivery (Google) — subject to data processing agreements</li>
+              <li><strong>Service providers:</strong> Cloud hosting (Railway), email delivery (Google) and live video for Houzeey Live (Cloudflare, which carries the video between the owner and invited buyers while it is live and does not keep a recording) — subject to data processing agreements</li>
               <li><strong>Law enforcement:</strong> Where required by law, court order or to prevent fraud/harm</li>
             </ul>
 
@@ -53,7 +54,7 @@ export default function Privacy() {
             <ul>
               <li>Account data: retained while your account is active and for 3 years after closure</li>
               <li>Property listing and legal-review records: retained while needed to operate the service, resolve disputes and meet legal obligations</li>
-              <li>Messages: 2 years</li>
+              <li>Messages and live open home chat: 2 years</li>
               <li>Marketing contacts: until you unsubscribe or request deletion</li>
             </ul>
 

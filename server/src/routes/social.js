@@ -7,6 +7,7 @@ import { notifyAndEmail } from '../notify.js'
 import { buyerCard, updateProfile } from '../accounts.js'
 import { buyerStatus, pairAnswers, BUYER_PROFILE_ERROR, VERIFY_ID_ERROR } from '../buyerChecks.js'
 import { maskAddress, publicUrl } from '../publicListing.js'
+import { deleteLiveInput, streamConfigured } from '../services/cloudflareStream.js'
 
 // Social layer for the Craft-style feed: posts, likes, comments, interest and live open homes.
 const router = Router()
@@ -338,13 +339,13 @@ export async function liveOpenHomes(listingId, userId, isOwner) {
   // Joining needs a verified ID, so an old invitation alone doesn't show the link.
   const verified = !!userId && (await buyerStatus(userId)).verified
   const result = await pool.query(`
-    SELECT lo.id, lo.starts_at, lo.url, lo.replay_url,
-      lo.starts_at <= NOW() - INTERVAL '2 hours' AS past,
+    SELECT lo.id, lo.starts_at, lo.url, lo.replay_url, lo.kind, lo.live_status,
+      (lo.starts_at <= NOW() - INTERVAL '2 hours' AND lo.live_status <> 'live') OR lo.live_status = 'ended' AS past,
       EXISTS (SELECT 1 FROM live_open_home_invites WHERE live_id = lo.id AND user_id = $2) AS invited,
       COALESCE((SELECT array_agg(user_id) FROM live_open_home_invites WHERE live_id = lo.id), '{}') AS invited_ids
     FROM live_open_homes lo
     WHERE lo.listing_id = $1 AND (
-      lo.starts_at > NOW() - INTERVAL '2 hours'
+      (lo.starts_at > NOW() - INTERVAL '2 hours' AND lo.live_status <> 'ended') OR lo.live_status = 'live'
       OR (lo.starts_at > NOW() - INTERVAL '90 days' AND (lo.replay_url IS NOT NULL OR $3::boolean))
     )
     ORDER BY lo.starts_at ASC
@@ -354,7 +355,9 @@ export async function liveOpenHomes(listingId, userId, isOwner) {
     'SELECT 1 FROM listing_interest WHERE listing_id = $1 AND user_id = $2 AND withdrawn_at IS NULL', [listingId, userId])).rowCount > 0
   return result.rows.map(({ invited_ids: ids, ...r }) => ({
     ...r,
-    url: r.past ? null : isOwner || (r.invited && verified) ? r.url : null,
+    url: r.past || r.kind === 'houzeey' ? null : isOwner || (r.invited && verified) ? r.url : null,
+    // Houzeey Live opens a room inside Houzeey (/live/:id) for the owner and verified invitees.
+    room: r.kind === 'houzeey' && !r.past && (isOwner || (r.invited && verified)),
     replay_url: isOwner || (verified && (r.invited || interested)) ? r.replay_url : null,
     has_replay: Boolean(r.replay_url),
     ...(isOwner ? { invited_ids: ids } : {}),
@@ -380,7 +383,7 @@ async function emailInvites(userIds, live, listing) {
     await notifyAndEmail(userId, {
       type: 'inspection',
       title: "You're invited to a live open home",
-      body: `The owner of ${listing.address}, ${listing.suburb} invited you to a live open home on ${localTime(live.starts_at, listing.state)} (${listing.state} time). They'll walk through the home on video and you can ask questions as they go. The join link is on the listing page.`,
+      body: `The owner of ${listing.address}, ${listing.suburb} invited you to a live open home on ${localTime(live.starts_at, listing.state)} (${listing.state} time). They'll walk through the home on video and you can ask questions as they go. ${live.kind === 'houzeey' ? 'You watch inside Houzeey: open the listing page when it starts.' : 'The join link is on the listing page.'}`,
       link: `/listing/${listing.id}#live`,
       buttonText: 'See the invitation',
     })
@@ -389,9 +392,13 @@ async function emailInvites(userIds, live, listing) {
 
 // POST /api/social/listings/:id/live { starts_at, url, invite } — owner adds a live open home and invites buyers
 router.post('/listings/:id/live', requireAuth, async (req, res) => {
-  const url = cleanLiveUrl(req.body?.url)
+  const kind = req.body?.kind === 'houzeey' ? 'houzeey' : 'link'
+  if (kind === 'houzeey' && !streamConfigured()) {
+    return res.status(400).json({ error: 'Houzeey Live isn’t switched on yet. Paste a Zoom or Google Meet link instead.' })
+  }
+  const url = kind === 'houzeey' ? null : cleanLiveUrl(req.body?.url)
   const startsAt = new Date(req.body?.starts_at)
-  if (!url) {
+  if (kind === 'link' && !url) {
     return res.status(400).json({ error: 'Paste the full https link from Zoom, Google Meet, Teams, YouTube, Facebook, Instagram or TikTok.' })
   }
   if (Number.isNaN(startsAt.getTime()) || startsAt.getTime() < Date.now() - 5 * 60 * 1000 || startsAt.getTime() > Date.now() + 365 * 24 * 3600 * 1000) {
@@ -407,8 +414,8 @@ router.post('/listings/:id/live', requireAuth, async (req, res) => {
     if (upcoming.rows[0].n >= 10) return res.status(400).json({ error: 'You can have up to 10 upcoming live open homes. Remove one first.' })
 
     const created = (await pool.query(
-      'INSERT INTO live_open_homes (listing_id, starts_at, url) VALUES ($1, $2, $3) RETURNING id, starts_at, url',
-      [listing.id, startsAt.toISOString(), url]
+      'INSERT INTO live_open_homes (listing_id, starts_at, url, kind) VALUES ($1, $2, $3, $4) RETURNING id, starts_at, url, kind',
+      [listing.id, startsAt.toISOString(), url, kind]
     )).rows[0]
     const invited = await recordInvites(created.id, listing.id, req.body?.invite)
     res.status(201).json({ ...created, invited_ids: invited })
@@ -424,7 +431,7 @@ router.post('/listings/:id/live/:liveId/invite', requireAuth, async (req, res) =
   try {
     const listing = (await pool.query('SELECT id, address, suburb, state FROM listings WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id])).rows[0]
     if (!listing) return res.status(404).json({ error: 'Listing not found' })
-    const live = (await pool.query('SELECT id, starts_at FROM live_open_homes WHERE id = $1 AND listing_id = $2 AND starts_at > NOW() - INTERVAL \'2 hours\'', [req.params.liveId, listing.id])).rows[0]
+    const live = (await pool.query('SELECT id, starts_at, kind FROM live_open_homes WHERE id = $1 AND listing_id = $2 AND starts_at > NOW() - INTERVAL \'2 hours\'', [req.params.liveId, listing.id])).rows[0]
     if (!live) return res.status(404).json({ error: 'Live open home not found' })
     const added = await recordInvites(live.id, listing.id, req.body?.user_ids)
     const ids = (await pool.query('SELECT user_id FROM live_open_home_invites WHERE live_id = $1', [live.id])).rows.map(r => r.user_id)
@@ -464,9 +471,11 @@ router.delete('/listings/:id/live/:liveId', requireAuth, async (req, res) => {
     const result = await pool.query(`
       DELETE FROM live_open_homes lo USING listings l
       WHERE lo.id = $1 AND lo.listing_id = $2 AND l.id = lo.listing_id AND l.user_id = $3
+      RETURNING lo.cf_input_uid
     `, [req.params.liveId, req.params.id, req.user.id])
     if (!result.rowCount) return res.status(404).json({ error: 'Live open home not found' })
     res.json({ success: true })
+    await deleteLiveInput(result.rows[0].cf_input_uid)
   } catch (error) {
     console.error(error)
     res.status(500).json({ error: 'Could not remove the live open home.' })

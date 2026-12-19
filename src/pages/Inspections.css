@@ -72,3 +72,7 @@
 .replay-form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-top: 12px; }
 .replay-form label { display: grid; gap: 4px; flex: 1; min-width: 220px; font-size: 0.85rem; font-weight: 600; }
 .replay-form input { padding: 8px 10px; border: 1px solid #cfd8dc; border-radius: 8px; font: inherit; font-weight: 400; }
+.live-kind { border: 1.5px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 8px; margin: 0; }
+.live-kind legend { font-weight: 700; font-size: .9rem; padding: 0 4px; }
+.live-form .live-kind label { display: flex; gap: 8px; align-items: flex-start; font-weight: 500; }
+.live-form .live-kind input { padding: 0; margin-top: 3px; }

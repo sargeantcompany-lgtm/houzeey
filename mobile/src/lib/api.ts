@@ -4,6 +4,9 @@ import { Platform } from 'react-native';
 // The live Houzeey API. Override with EXPO_PUBLIC_API_URL for local testing.
 export const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://handsome-upliftment-production.up.railway.app';
 
+// The website, for pages the app opens in the browser (for example, going live).
+export const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL || 'https://www.houzeey.com';
+
 const TOKEN_KEY = 'houzeey_token';
 
 // SecureStore keeps the login token in the iPhone Keychain / Android Keystore.
@@ -107,10 +110,34 @@ export type Post = Listing & {
   recent_comments: { id: string; body: string; name: string; created_at: string }[];
 };
 
+export type LiveOpenHome = {
+  id: string;
+  starts_at: string;
+  kind: 'link' | 'houzeey';
+  live_status: 'scheduled' | 'live' | 'ended';
+  past: boolean;
+  url: string | null;
+  room: boolean;
+};
+
 export type ListingDetail = Listing & {
   images: { id: string; url: string }[];
   seller_since?: string;
+  live_open_homes?: LiveOpenHome[];
 };
+
+export type LiveRoom = {
+  id: string;
+  listing: { id: string; suburb: string; state: string; address?: string };
+  starts_at: string;
+  status: 'scheduled' | 'live' | 'ended';
+  is_owner: boolean;
+  can_watch: boolean;
+  reason: 'blocked' | 'verify' | null;
+  play_url: string | null;
+};
+
+export type LiveMessage = { id: number; body: string; name: string; is_owner: boolean; mine: boolean; user_id?: string; created_at: string };
 
 export type Comment = { id: string; body: string; name: string; created_at: string };
 
@@ -171,6 +198,15 @@ export const api = {
   idCheck: {
     start: () => post<{ url: string; session_id: string; callback: string }>('/api/id-check/didit/start', {}),
     status: () => get<IdentityCheck | null>('/api/id-check/didit/status'),
+  },
+  // Houzeey Live: owners stream from the website; invited buyers watch and chat here.
+  live: {
+    get: (id: string) => get<LiveRoom>(`/api/live/${id}`),
+    chat: (id: string, after = 0) => get<{ status: LiveRoom['status']; messages: LiveMessage[] }>(`/api/live/${id}/chat?after=${after}`),
+    send: (id: string, body: string) => post<LiveMessage>(`/api/live/${id}/chat`, { body }),
+    hide: (id: string, messageId: number) => del(`/api/live/${id}/chat/${messageId}`),
+    block: (id: string, userId: string) => post(`/api/live/${id}/block`, { user_id: userId }),
+    report: (id: string, reason: string, messageId?: number) => post(`/api/live/${id}/report`, { reason, ...(messageId ? { message_id: messageId } : {}) }),
   },
   startConversation: (listingId: string, recipientId: string, message: string) =>
     post<{ conversation_id: string }>('/api/conversations', { listing_id: listingId, recipient_id: recipientId, message }),

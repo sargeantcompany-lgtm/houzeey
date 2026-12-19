@@ -45,7 +45,8 @@ function OwnerView({ listing, listingId, slots, setSlots, flash }) {
   const [live, setLive] = useState(listing.live_open_homes || [])
   const [questions, setQuestions] = useState(listing.inspection_questions?.length ? listing.inspection_questions : [''])
   const [newSlots, setNewSlots] = useState([''])
-  const [liveForm, setLiveForm] = useState({ when: '', url: '' })
+  const [liveForm, setLiveForm] = useState({ when: '', url: '', kind: '' })
+  const [liveEnabled, setLiveEnabled] = useState(false)
   const [picked, setPicked] = useState([])
   const [invitingFor, setInvitingFor] = useState(null)
   const [morePicked, setMorePicked] = useState([])
@@ -54,6 +55,7 @@ function OwnerView({ listing, listingId, slots, setSlots, flash }) {
   const load = useCallback(() => {
     api.inspections.forListing(listingId).then(setRequests).catch(() => {})
     api.social.interested(listingId).then(setBuyers).catch(() => {})
+    api.live.config().then(c => setLiveEnabled(!!c.enabled)).catch(() => {})
   }, [listingId])
   useEffect(() => { load() }, [load])
 
@@ -146,7 +148,7 @@ function OwnerView({ listing, listingId, slots, setSlots, flash }) {
 
     <div className="insp-section" id="live">
       <h2>Live open home (online)</h2>
-      <p className="empty-text insp-help">Optional. Invite serious buyers to watch you walk through the home live on Zoom, Google Meet, Teams, YouTube, Facebook, Instagram or TikTok. They can ask questions in that app&apos;s chat. Set up the call or live stream there first, then paste its link here. Only the buyers you invite see the link.</p>
+      <p className="empty-text insp-help">Optional. Invite serious buyers to watch you walk through the home live and ask questions as you go. {liveEnabled ? 'Use Houzeey Live to film from your phone’s web browser while buyers watch and chat inside Houzeey, or paste a Zoom, Google Meet, Teams, YouTube, Facebook, Instagram or TikTok link.' : 'Set up the call or live stream on Zoom, Google Meet, Teams, YouTube, Facebook, Instagram or TikTok first, then paste its link here.'} Only the buyers you invite can join.</p>
       {live.length > 0 && (
         <div className="my-inspections" style={{ marginBottom: 16 }}>
           {live.map(lo => {
@@ -156,10 +158,11 @@ function OwnerView({ listing, listingId, slots, setSlots, flash }) {
                 <div className="request-head">
                   <div>
                     <div className="insp-dt">{formatDt(lo.starts_at)}{lo.past ? " · finished" : ""}</div>
-                    <div className="insp-address" style={{ wordBreak: 'break-all' }}>{lo.url}</div>
+                    <div className="insp-address" style={{ wordBreak: 'break-all' }}>{lo.kind === 'houzeey' ? (lo.live_status === 'live' ? 'Houzeey Live · live now' : 'Houzeey Live') : lo.url}</div>
                     <div className="insp-address">{invitedNames.length ? `Invited: ${invitedNames.join(', ')}` : 'No one invited yet'}</div>
                   </div>
                   <div className="request-actions">
+                    {!lo.past && lo.kind === 'houzeey' && <Link className="btn-primary-sm" to={`/live/${lo.id}`}>{lo.live_status === 'live' ? 'Back to live' : 'Go live'}</Link>}
                     {!lo.past && <button className="btn-outline-sm" onClick={() => { setInvitingFor(invitingFor === lo.id ? null : lo.id); setMorePicked([]) }}>Invite buyers</button>}
                     <button className="btn-danger-sm" disabled={!!busy} onClick={() => act(lo.id, async () => { await api.social.removeLive(listingId, lo.id); setLive(p => p.filter(x => x.id !== lo.id)) }, 'Live open home removed')}>Remove</button>
                   </div>
@@ -180,19 +183,29 @@ function OwnerView({ listing, listingId, slots, setSlots, flash }) {
       <form className="slots-form live-form" noValidate onSubmit={e => {
         e.preventDefault()
         if (!liveForm.when) { flash('error', 'Choose the date and time of your live open home.'); return }
-        if (!liveForm.url.trim()) { flash('error', 'Paste the link buyers will use to join.'); return }
+        const kind = liveEnabled && liveForm.kind !== 'link' ? 'houzeey' : 'link'
+        if (kind === 'link' && !liveForm.url.trim()) { flash('error', 'Paste the link buyers will use to join.'); return }
         act('live', async () => {
-          const added = await api.social.addLive(listingId, { starts_at: new Date(liveForm.when).toISOString(), url: liveForm.url.trim(), invite: picked })
+          const added = await api.social.addLive(listingId, { starts_at: new Date(liveForm.when).toISOString(), kind, ...(kind === 'link' ? { url: liveForm.url.trim() } : {}), invite: picked })
           setLive(prev => [...prev, added].sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at)))
-          setLiveForm({ when: '', url: '' })
+          setLiveForm({ when: '', url: '', kind: liveForm.kind })
         }, picked.length ? 'Live open home added and invitations sent.' : 'Live open home added. Invite buyers when you are ready.')
       }}>
         <label>Date and time
           <input type="datetime-local" value={liveForm.when} onChange={e => setLiveForm(f => ({ ...f, when: e.target.value }))} />
         </label>
-        <label>Join link
-          <input type="url" inputMode="url" placeholder="https://zoom.us/j/…" value={liveForm.url} onChange={e => setLiveForm(f => ({ ...f, url: e.target.value }))} />
-        </label>
+        {liveEnabled && (
+          <fieldset className="live-kind">
+            <legend>How will you stream?</legend>
+            <label><input type="radio" name="live-kind" checked={liveForm.kind !== 'link'} onChange={() => setLiveForm(f => ({ ...f, kind: 'houzeey' }))} /> Houzeey Live: film from your phone’s browser, buyers watch and chat in Houzeey</label>
+            <label><input type="radio" name="live-kind" checked={liveForm.kind === 'link'} onChange={() => setLiveForm(f => ({ ...f, kind: 'link' }))} /> A Zoom, Google Meet or other link</label>
+          </fieldset>
+        )}
+        {(!liveEnabled || liveForm.kind === 'link') && (
+          <label>Join link
+            <input type="url" inputMode="url" placeholder="https://zoom.us/j/…" value={liveForm.url} onChange={e => setLiveForm(f => ({ ...f, url: e.target.value }))} />
+          </label>
+        )}
         <div className="live-invite-pick">
           <strong>Invite</strong>
           <BuyerPicker buyers={buyers} picked={picked} setPicked={setPicked} />

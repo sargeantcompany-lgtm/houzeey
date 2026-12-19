@@ -1,14 +1,14 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
+  ActivityIndicator, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { ListingImage } from '@/components/ListingImage';
-import { api, type Comment, type ListingDetail } from '@/lib/api';
+import { api, SITE_URL, type Comment, type ListingDetail } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fullAddress, priceText, statusLabel, timeAgo, typeLabel } from '@/lib/format';
 import { colors, radius, serif } from '@/lib/theme';
@@ -163,6 +163,34 @@ export default function ListingScreen() {
             </View>
           </View>
 
+          {(listing.live_open_homes || []).some(lo => !lo.past) && (
+            <>
+              <Text style={styles.h3}>Live open home</Text>
+              {(listing.live_open_homes || []).filter(lo => !lo.past).map(lo => {
+                const isOwner = user?.id === listing.user_id;
+                const when = new Date(lo.starts_at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+                const isLive = lo.live_status === 'live';
+                return (
+                  <View key={lo.id} style={styles.liveRow}>
+                    <Text style={styles.liveWhen}>{isLive ? '● Live now' : when}</Text>
+                    {lo.room ? (
+                      <Pressable
+                        style={[styles.liveBtn, !isLive && styles.liveBtnOutline]}
+                        onPress={() => (isOwner ? Linking.openURL(`${SITE_URL}/live/${lo.id}`) : router.push(`/live/${lo.id}` as Href))}
+                      >
+                        <Text style={[styles.liveBtnText, !isLive && { color: colors.brand }]}>{isOwner ? 'Go live (opens browser)' : isLive ? 'Watch live' : 'You’re invited'}</Text>
+                      </Pressable>
+                    ) : lo.url ? (
+                      <Pressable style={[styles.liveBtn, styles.liveBtnOutline]} onPress={() => Linking.openURL(lo.url!)}>
+                        <Text style={[styles.liveBtnText, { color: colors.brand }]}>Join link</Text>
+                      </Pressable>
+                    ) : <Text style={styles.muted}>By invitation</Text>}
+                  </View>
+                );
+              })}
+            </>
+          )}
+
           <Text style={styles.h3}>Comments{comments.length ? ` (${comments.length})` : ''}</Text>
           {comments.length === 0 && <Text style={styles.muted}>No comments yet. Ask the owner a question.</Text>}
           {comments.map(c => (
@@ -232,6 +260,11 @@ const styles = StyleSheet.create({
   sellerName: { fontSize: 16, fontWeight: '700', color: colors.ink },
   sellerNote: { fontSize: 12.5, color: colors.brand, marginTop: 2 },
   muted: { color: colors.muted, fontSize: 14.5 },
+  liveRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  liveWhen: { fontSize: 15, fontWeight: '600', color: colors.ink, flexShrink: 1 },
+  liveBtn: { backgroundColor: colors.brand, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  liveBtnOutline: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.brand },
+  liveBtnText: { color: colors.white, fontWeight: '700', fontSize: 14 },
   comment: { paddingVertical: 6, gap: 2 },
   commentText: { fontSize: 14.5, color: colors.ink, lineHeight: 20 },
   commentTime: { fontSize: 12, color: colors.muted },

@@ -24,6 +24,7 @@ import solicitorRoutes from './routes/solicitors.js'
 import growthRoutes from './routes/growth.js'
 import videoRoutes from './routes/videos.js'
 import socialRoutes from './routes/social.js'
+import liveRoutes from './routes/liveStream.js'
 import { checkEmailConnection } from './email.js'
 import idCheckRoutes, { diditWebhook } from './routes/idCheck.js'
 import seoRoutes from './routes/seo.js'
@@ -485,6 +486,7 @@ app.use('/api/solicitors', solicitorRoutes)
 app.use('/api/growth', growthRoutes)
 app.use('/api/videos', videoRoutes)
 app.use('/api/social', socialRoutes)
+app.use('/api/live', liveRoutes)
 app.use('/api/feeds', feedRoutes)
 
 checkIds(app, 'id')
