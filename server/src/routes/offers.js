@@ -52,7 +52,7 @@ router.get('/listing/:listingId', requireAuth, async (req, res) => {
     if (listing.rows[0].user_id !== req.user.id) return res.status(403).json({ error: 'Not your listing' })
 
     const result = await pool.query(`
-      SELECT o.*, u.name AS buyer_name, u.email AS buyer_email,
+      SELECT o.*, u.name AS buyer_name,
              l.title AS listing_title, l.address AS listing_address
       FROM offers o
       JOIN users u ON o.buyer_id = u.id
@@ -73,7 +73,7 @@ router.get('/received', requireAuth, async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT o.*, l.title AS listing_title, l.address AS listing_address,
-             u.name AS buyer_name, u.email AS buyer_email, ${buyerCard('u')},
+             u.name AS buyer_name, ${buyerCard('u')},
              l.suburb AS listing_suburb, l.state AS listing_state, l.postcode AS listing_postcode,
              l.price AS listing_price, l.price_display AS listing_price_display, l.status AS listing_status,
              (SELECT url FROM listing_images WHERE listing_id = l.id AND NOT is_private ORDER BY display_order LIMIT 1) AS listing_image,
@@ -125,8 +125,7 @@ router.get('/:id', requireAuth, async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT o.*, l.title AS listing_title, l.address AS listing_address,
-             b.name AS buyer_name, b.email AS buyer_email,
-             s.name AS seller_name, s.email AS seller_email
+             b.name AS buyer_name, s.name AS seller_name
       FROM offers o
       JOIN listings l ON o.listing_id = l.id
       JOIN users b ON o.buyer_id = b.id

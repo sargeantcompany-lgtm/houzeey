@@ -1,15 +1,17 @@
-import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
-import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useState } from 'react';
+import { router, Stack, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
+  ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/Form';
 import { Icon, type IconName } from '@/components/Icon';
 import { ListingImage } from '@/components/ListingImage';
+import { WatchedVideo } from '@/components/WatchedVideo';
 import { api, SITE_URL, type Comment, type ListingDetail } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { confirmAction } from '@/lib/confirm';
 import { fullAddress, priceText, statusLabel, timeAgo, typeLabel } from '@/lib/format';
 import { colors, radius, serif } from '@/lib/theme';
 import { useRequireLogin } from '@/lib/useRequireLogin';
@@ -22,13 +24,6 @@ function Fact({ icon, value, label }: { icon: IconName; value: string; label: st
       <Text style={styles.factLabel}>{label}</Text>
     </View>
   );
-}
-
-function Tour({ url }: { url: string }) {
-  const player = useVideoPlayer(url, p => {
-    p.loop = true;
-  });
-  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls fullscreenOptions={{ enable: true }} />;
 }
 
 export default function ListingScreen() {
@@ -45,8 +40,10 @@ export default function ListingScreen() {
   const [draft, setDraft] = useState('');
   const [posting, setPosting] = useState(false);
 
+  // Reloaded each time the screen shows, so interest, offers and inspections are up to date after the other screens.
+  const loadListing = useCallback(() => { api.listing(id).then(setListing).catch(e => setError(e.message)); }, [id]);
+  useFocusEffect(loadListing);
   useEffect(() => {
-    api.listing(id).then(setListing).catch(e => setError(e.message));
     api.comments(id).then(setComments).catch(() => {});
   }, [id]);
 
@@ -80,6 +77,13 @@ export default function ListingScreen() {
     });
   }
 
+  const isOwner = user?.id === listing.user_id;
+  const go = (path: string) => requireLogin(() => router.push(path as Href));
+  async function withdrawInterest() {
+    if (!(await confirmAction('Withdraw your interest?', 'The owner will no longer see you as an interested buyer.', 'Withdraw', true))) return;
+    api.interest.withdraw(id).then(loadListing).catch(e => Alert.alert('Could not withdraw', e.message));
+  }
+
   function postComment() {
     const body = draft.trim();
     if (!body) return;
@@ -111,7 +115,7 @@ export default function ListingScreen() {
             onMomentumScrollEnd={e => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
             renderItem={({ item }) => (
               <View style={{ width, height: heroH }}>
-                {item.kind === 'video' ? <Tour url={item.url} /> : <ListingImage uri={item.url} id={listing.id} />}
+                {item.kind === 'video' ? <WatchedVideo url={item.url} listingId={listing.id} loop track={!!user && user.id !== listing.user_id && !listing.video_watched} /> : <ListingImage uri={item.url} id={listing.id} />}
               </View>
             )}
           />
@@ -163,11 +167,36 @@ export default function ListingScreen() {
             </View>
           </View>
 
+          {isOwner ? (
+            <View style={styles.actions}>
+              <Text style={styles.actionsTitle}>This is your listing</Text>
+              <Button title="Offers on this home" onPress={() => go('/offers?tab=selling')} />
+              <Button title="Inspection requests" variant="outline" onPress={() => go(`/inspect/${listing.id}`)} />
+              <Button title="Messages" variant="outline" onPress={() => go('/messages')} />
+            </View>
+          ) : listing.status === 'active' ? (
+            <View style={styles.actions}>
+              {listing.interested ? (
+                <View style={styles.interested}>
+                  <Text style={styles.interestedText}>✓ You’ve registered your interest</Text>
+                  <Pressable onPress={withdrawInterest} hitSlop={8}><Text style={styles.withdraw}>Withdraw</Text></Pressable>
+                </View>
+              ) : <>
+                <Button title="Register your interest" onPress={() => go(`/interest/${listing.id}`)} />
+                <Text style={styles.actionNote}>Verify your ID and answer a few questions. It’s not an offer. Your email and phone stay private.</Text>
+              </>}
+              <Button title="Make an offer" variant={listing.interested ? 'primary' : 'outline'} onPress={() => go(`/offer/${listing.id}`)} />
+              <Button title="Request an inspection" variant="outline" onPress={() => go(`/inspect/${listing.id}`)} />
+              <Button title="Message the owner" variant="outline" onPress={() => go(`/contact/${listing.id}`)} />
+            </View>
+          ) : (
+            <View style={styles.actions}><Text style={styles.actionNote}>The owner has accepted an offer on this home.</Text></View>
+          )}
+
           {(listing.live_open_homes || []).some(lo => !lo.past) && (
             <>
               <Text style={styles.h3}>Live open home</Text>
               {(listing.live_open_homes || []).filter(lo => !lo.past).map(lo => {
-                const isOwner = user?.id === listing.user_id;
                 const when = new Date(lo.starts_at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
                 const isLive = lo.live_status === 'live';
                 return (
@@ -260,6 +289,12 @@ const styles = StyleSheet.create({
   sellerName: { fontSize: 16, fontWeight: '700', color: colors.ink },
   sellerNote: { fontSize: 12.5, color: colors.brand, marginTop: 2 },
   muted: { color: colors.muted, fontSize: 14.5 },
+  actions: { gap: 10, marginTop: 18 },
+  actionsTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
+  actionNote: { fontSize: 13, color: colors.muted, lineHeight: 18 },
+  interested: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.brandSoft, borderRadius: radius.md, padding: 12 },
+  interestedText: { color: colors.brandDeep, fontWeight: '700', fontSize: 15 },
+  withdraw: { color: colors.brand, fontWeight: '700', fontSize: 14 },
   liveRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   liveWhen: { fontSize: 15, fontWeight: '600', color: colors.ink, flexShrink: 1 },
   liveBtn: { backgroundColor: colors.brand, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },

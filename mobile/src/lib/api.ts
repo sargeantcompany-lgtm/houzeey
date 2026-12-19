@@ -28,9 +28,11 @@ export async function setToken(token: string | null) {
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -54,7 +56,7 @@ async function request<T>(path: string, options: { method?: string; body?: unkno
     throw new ApiError('No internet connection. Please try again.', 0);
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.error || `Something went wrong (${res.status})`, res.status);
+  if (!res.ok) throw new ApiError(data.error || `Something went wrong (${res.status})`, res.status, data.code);
   return data as T;
 }
 
@@ -73,6 +75,9 @@ export type User = {
   avatar_url: string | null;
   phone?: string | null;
   created_at?: string;
+  buyer_finance?: 'cash' | 'pre_approved' | 'arranging' | null;
+  buyer_settle?: '30' | '60' | '90' | null;
+  buyer_sell_first?: boolean | null;
 };
 
 export type Listing = {
@@ -124,6 +129,80 @@ export type ListingDetail = Listing & {
   images: { id: string; url: string }[];
   seller_since?: string;
   live_open_homes?: LiveOpenHome[];
+  inspection_questions?: string[];
+  interested?: boolean;
+  video_watched?: boolean;
+};
+
+// ---- Offers ----
+export type OfferStatus = 'pending' | 'countered' | 'accepted' | 'rejected' | 'withdrawn';
+export type OfferEvent = {
+  made_by_role: 'buyer' | 'seller';
+  action: 'submitted' | 'countered' | 'accepted' | 'rejected' | 'withdrawn';
+  offer_price: string | null;
+  settlement_date: string | null;
+  note: string | null;
+  created_at: string;
+};
+export type BuyerCard = {
+  buyer_verified?: boolean;
+  buyer_finance?: string | null;
+  buyer_settle?: string | null;
+  buyer_sell_first?: boolean | null;
+};
+export type Offer = BuyerCard & {
+  id: string;
+  listing_id: string;
+  buyer_id: string;
+  seller_id: string;
+  offer_price: string;
+  deposit_amount: string | null;
+  settlement_date: string | null;
+  finance_clause: boolean;
+  building_inspection: boolean;
+  conditions: string | null;
+  status: OfferStatus;
+  current_offer_by: 'buyer' | 'seller';
+  listing_address: string | null;
+  listing_suburb: string | null;
+  listing_state: string | null;
+  listing_postcode: string | null;
+  listing_price: string | null;
+  listing_price_display: Listing['price_display'];
+  listing_image: string | null;
+  buyer_name?: string;
+  seller_name?: string;
+  history: OfferEvent[];
+};
+
+// ---- Messages ----
+export type Conversation = {
+  id: string;
+  listing_id: string | null;
+  listing_title: string | null;
+  listing_suburb: string | null;
+  last_message: string | null;
+  last_message_at: string | null;
+  unread_count: string | number;
+  other_user_id: string;
+  other_user_name: string;
+};
+export type ChatMessage = { id: string; conversation_id: string; sender_id: string; content: string; created_at: string };
+
+// ---- Inspections ----
+export type Slot = { id: string; listing_id: string; datetime: string };
+export type Inspection = BuyerCard & {
+  id: string;
+  listing_id: string;
+  slot_id: string | null;
+  datetime: string;
+  status: 'requested' | 'confirmed' | 'declined';
+  notes: string | null;
+  answers?: { q: string; a: string }[] | null;
+  booker_name?: string;
+  listing_address?: string;
+  listing_suburb?: string;
+  owner_name?: string;
 };
 
 export type LiveRoom = {
@@ -210,4 +289,38 @@ export const api = {
   },
   startConversation: (listingId: string, recipientId: string, message: string) =>
     post<{ conversation_id: string }>('/api/conversations', { listing_id: listingId, recipient_id: recipientId, message }),
+  conversations: {
+    list: () => get<Conversation[]>('/api/conversations'),
+    messages: (id: string) => get<ChatMessage[]>(`/api/conversations/${id}/messages`),
+    send: (id: string, content: string) => post<ChatMessage>(`/api/conversations/${id}/messages`, { content }),
+  },
+  // "Register your interest": verified ID, the 3 buyer questions and the owner's questions. Not an offer.
+  interest: {
+    register: (listingId: string, data: { buyer_finance: string; buyer_settle: string; buyer_sell_first: string; answers: string[] }) =>
+      post<{ interested: boolean }>(`/api/social/listings/${listingId}/interest`, data),
+    withdraw: (listingId: string) => del<{ interested: boolean }>(`/api/social/listings/${listingId}/interest`),
+    watched: (listingId: string) => post(`/api/social/listings/${listingId}/watched`),
+  },
+  offers: {
+    mine: () => get<Offer[]>('/api/offers/mine'),
+    received: () => get<Offer[]>('/api/offers/received'),
+    submit: (data: {
+      listing_id: string; offer_price: number; deposit_amount: number; settlement_date: string;
+      finance_clause: boolean; finance_days: number | null; building_inspection: boolean; building_days: number | null; conditions: string | null;
+    }) => post<Offer>('/api/offers', data),
+    counter: (id: string, data: { offer_price: number; settlement_date: string; note?: string }) => post<Offer>(`/api/offers/${id}/counter`, data),
+    accept: (id: string) => post<Offer>(`/api/offers/${id}/accept`),
+    reject: (id: string) => post<Offer>(`/api/offers/${id}/reject`),
+    withdraw: (id: string) => post<Offer>(`/api/offers/${id}/withdraw`),
+  },
+  inspections: {
+    slots: (listingId: string) => get<Slot[]>(`/api/inspections/listing/${listingId}/slots`),
+    mine: () => get<Inspection[]>('/api/inspections/mine'),
+    forListing: (listingId: string) => get<Inspection[]>(`/api/inspections/listing/${listingId}`),
+    book: (slotId: string, notes: string) => post<Inspection>(`/api/inspections/book/${slotId}`, { notes }),
+    request: (listingId: string, datetime: string, notes: string) => post<Inspection>(`/api/inspections/request/${listingId}`, { datetime, notes }),
+    confirm: (id: string) => post<Inspection>(`/api/inspections/${id}/confirm`),
+    decline: (id: string) => post<Inspection>(`/api/inspections/${id}/decline`),
+    cancel: (id: string) => del(`/api/inspections/${id}`),
+  },
 };

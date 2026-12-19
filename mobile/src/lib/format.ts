@@ -56,3 +56,40 @@ export function hueFor(id: string) {
   for (const c of String(id || '')) h = (h * 31 + c.charCodeAt(0)) % 360;
   return `hsl(${h}, 32%, 72%)`;
 }
+
+// 'YYYY-MM-DD', a number of days from today (for settlement dates).
+export function daysFromNow(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export const whenText = (t: string) =>
+  new Date(t).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+export const dateText = (t: string) => new Date(t).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+
+// "ID verified · Pre-approved · Can settle in 60 days · Doesn't need to sell first"
+export function buyerLine(b: { buyer_verified?: boolean; buyer_finance?: string | null; buyer_settle?: string | null; buyer_sell_first?: boolean | null }) {
+  const parts: string[] = [];
+  if (b.buyer_verified) parts.push('ID verified');
+  const finance: Record<string, string> = { cash: 'Cash buyer', pre_approved: 'Finance pre-approved', arranging: 'Still arranging finance' };
+  if (b.buyer_finance && finance[b.buyer_finance]) parts.push(finance[b.buyer_finance]);
+  if (b.buyer_settle) parts.push(b.buyer_settle === '90' ? 'Can settle in 90+ days' : `Can settle in ${b.buyer_settle} days`);
+  if (b.buyer_sell_first === true) parts.push('Needs to sell first');
+  if (b.buyer_sell_first === false) parts.push("Doesn't need to sell first");
+  return parts.join(' · ');
+}
+
+// Offer terms in one line: "$85,000 deposit · settle 3 Feb 2027 · subject to finance".
+export function termsText(o: { deposit_amount: string | null; settlement_date: string | null; finance_clause: boolean; building_inspection: boolean; conditions: string | null }) {
+  const parts: string[] = [];
+  if (o.deposit_amount) parts.push(`${money(o.deposit_amount)} deposit`);
+  if (o.settlement_date) parts.push(`settle ${dateText(o.settlement_date)}`);
+  const conds: string[] = [];
+  if (o.finance_clause) conds.push('finance');
+  if (o.building_inspection) conds.push('building & pest');
+  if (o.conditions) conds.push(o.conditions);
+  parts.push(conds.length ? `subject to ${conds.join(', ')}` : 'unconditional');
+  return parts.join(' · ');
+}

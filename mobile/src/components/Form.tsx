@@ -30,6 +30,38 @@ export function Button({ title, onPress, loading, disabled, variant = 'primary' 
   );
 }
 
+// A row of tappable options (one can be chosen), used instead of drop-down menus.
+export function Choice<T extends string>({ label, options, value, onChange }: {
+  label: string; options: [T, string][]; value: T | ''; onChange: (v: T) => void;
+}) {
+  return (
+    <View style={styles.field} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.choices}>
+        {options.map(([v, text]) => {
+          const on = v === value;
+          return (
+            <Pressable key={v} onPress={() => onChange(v)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+              style={[styles.choice, on && styles.choiceOn]}>
+              <Text style={[styles.choiceText, on && { color: colors.white }]}>{text}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+// A tick box with a label.
+export function Check({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <Pressable onPress={() => onChange(!value)} accessibilityRole="checkbox" accessibilityState={{ checked: value }} style={styles.check}>
+      <View style={[styles.box, value && styles.boxOn]}>{value && <Text style={styles.tick}>✓</Text>}</View>
+      <Text style={styles.checkText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function ErrorText({ children }: { children?: string }) {
   if (!children) return null;
   return <Text style={styles.error}>{children}</Text>;
@@ -47,5 +79,14 @@ const styles = StyleSheet.create({
   outline: { borderWidth: 1.5, borderColor: colors.brand, backgroundColor: colors.bg },
   danger: { backgroundColor: '#dc2626' },
   btnText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choice: { borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: colors.bg },
+  choiceOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  choiceText: { fontSize: 14.5, fontWeight: '600', color: colors.ink },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  box: { width: 24, height: 24, borderRadius: 6, borderWidth: 1.5, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
+  boxOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  tick: { color: colors.white, fontWeight: '800', fontSize: 14 },
+  checkText: { flex: 1, fontSize: 15, color: colors.ink },
   error: { color: '#dc2626', fontSize: 14, backgroundColor: '#fef2f2', borderRadius: radius.sm, padding: 10, overflow: 'hidden' },
 });

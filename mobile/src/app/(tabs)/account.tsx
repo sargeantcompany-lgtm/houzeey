@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -100,6 +100,8 @@ export default function AccountScreen() {
             </View>
 
             <View style={styles.group}>
+              <Row icon="comment" label="Messages" onPress={() => router.push('/messages' as Href)} />
+              <Row icon="doc" label="Offers" onPress={() => router.push('/offers' as Href)} />
               <Row icon="bookmark" label="Saved homes" onPress={() => router.navigate('/saved')} />
             </View>
             {legal}
