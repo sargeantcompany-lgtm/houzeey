@@ -3,12 +3,15 @@
 // - Forwards /homes/* and /sitemap.xml to the API, which builds those pages as full HTML
 //   so Google, AI assistants and link previews can read them without running JavaScript.
 // - Adds a canonical link to every app page, and link-preview tags to /listing/:id.
+// - Sends approved guide pages (src/guidePages.js) as full HTML, adds them to the sitemap
+//   and /llms.txt, and marks draft guide pages noindex.
 // Uses only Node's built-in modules.
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
+import { findGuide, publishedGuides, guideHtml, guideJsonLd } from './src/guidePages.js'
 
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dist')
 const PORT = Number(process.env.PORT) || 3000
@@ -71,7 +74,7 @@ function send(req, res, status, headers, body, packKey = null) {
 }
 
 // Asks the API for a public page and passes its answer through (status, type, redirects).
-async function proxy(req, res, apiPath) {
+async function proxy(req, res, apiPath, transform = null) {
   let hit = cached(apiPath)
   if (!hit) {
     try {
@@ -91,7 +94,35 @@ async function proxy(req, res, apiPath) {
       return send(req, res, 503, { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '30' }, Buffer.from('Houzeey is briefly unavailable. Please try again in a minute.'))
     }
   }
-  send(req, res, hit.status, hit.headers, hit.body)
+  const body = transform && hit.status === 200 ? Buffer.from(transform(hit.body.toString('utf8'))) : hit.body
+  send(req, res, hit.status, hit.headers, body)
+}
+
+// Approved guide pages join the sitemap the API builds.
+function addGuidesToSitemap(xml) {
+  const urls = publishedGuides().map(g => `<url><loc>${esc(SITE + g.path)}</loc></url>`).join('\n')
+  return urls ? xml.replace('</urlset>', `${urls}\n</urlset>`) : xml
+}
+
+// /llms.txt: a short map of the site for AI assistants.
+function llmsTxt() {
+  const lines = [
+    '# Houzeey',
+    '',
+    '> Houzeey is an Australian website and app where owners sell their own homes without an agent. Listing is free, with no commission. Sellers and buyers verify their identity.',
+    '',
+    '## Guides',
+    ...publishedGuides().map(g => `- [${g.title}](${SITE}${g.path}): ${g.description}`),
+    `- [Selling guides](${SITE}/guides): Plain-English steps for private sellers in Australia.`,
+    '',
+    '## Homes',
+    `- [Homes for sale](${SITE}/buy): Homes listed by their owners.`,
+    `- [Sitemap](${SITE}/sitemap.xml): Every public listing and suburb page.`,
+    '',
+    '## Help',
+    `- [Support](${SITE}/support): Common questions and contact.`,
+  ]
+  return lines.join('\n') + '\n'
 }
 
 let indexHtml = null
@@ -106,6 +137,18 @@ async function appPage(req, res, pathname) {
   let head = ''
   const listingId = pathname.match(/^\/listing\/([^/]+)\/?$/)?.[1]
   let canonical = `${SITE}${pathname === '/' ? '/' : pathname.replace(/\/$/, '')}`
+  const guide = findGuide(pathname)
+  if (guide && guide.approved) {
+    html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(guide.title)} | Houzeey</title>`)
+      .replace(/<meta name="description" content="[^"]*"\s*\/?>/, `<meta name="description" content="${esc(guide.description)}" />`)
+      .replace('<div id="root"></div>', `<div id="root">${guideHtml(guide)}</div>`)
+    head += `<meta property="og:type" content="article"><meta property="og:site_name" content="Houzeey">`
+      + `<meta property="og:title" content="${esc(guide.title)}"><meta property="og:description" content="${esc(guide.description)}">`
+      + `<meta property="og:url" content="${esc(canonical)}">`
+      + `<script type="application/ld+json">${JSON.stringify(guideJsonLd(guide, SITE)).replace(/</g, '\\u003c')}</script>`
+  } else if (guide) {
+    head += '<meta name="robots" content="noindex, nofollow">'
+  }
   if (listingId && UUID.test(listingId)) {
     const key = `meta:${listingId}`
     let meta = cached(key)
@@ -156,7 +199,8 @@ const server = http.createServer(async (req, res) => {
     const pathname = new URL(req.url, 'http://x').pathname
     if (pathname === '/healthz') return send(req, res, 200, { 'Content-Type': 'text/plain' }, Buffer.from('ok'))
     if (pathname.startsWith('/homes/')) return await proxy(req, res, `/api/seo${pathname}`)
-    if (pathname === '/sitemap.xml') return await proxy(req, res, '/api/seo/sitemap.xml')
+    if (pathname === '/sitemap.xml') return await proxy(req, res, '/api/seo/sitemap.xml', addGuidesToSitemap)
+    if (pathname === '/llms.txt') return send(req, res, 200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }, Buffer.from(llmsTxt()))
     if (staticFile(req, res, pathname)) return
     // A missing hashed file is an old build: answer 404 rather than the app page.
     if (pathname.startsWith('/assets/')) return send(req, res, 404, { 'Content-Type': 'text/plain' }, Buffer.from('Not found'))

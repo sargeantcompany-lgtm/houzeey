@@ -12,6 +12,7 @@ import NotFound from './pages/NotFound'
 // Everything else downloads only when someone opens it.
 const Tours = lazy(() => import('./pages/Tours'))
 const Guides = lazy(() => import('./pages/Guides'))
+const GuidePage = lazy(() => import('./pages/GuidePage'))
 const Sell = lazy(() => import('./pages/Sell'))
 const EditListing = lazy(() => import('./pages/EditListing'))
 const MyListings = lazy(() => import('./pages/MyListings'))
@@ -52,6 +53,11 @@ export default function App() {
             <Route path="/listing/:id" element={<ListingDetail />} />
             <Route path="/marketplace" element={<Navigate to="/buy" replace />} />
             <Route path="/guides" element={<Guides />} />
+            <Route path="/sell-my-own-home" element={<GuidePage />} />
+            <Route path="/sell-my-own-home/queensland" element={<GuidePage />} />
+            <Route path="/how-much-commission-will-i-save" element={<GuidePage />} />
+            <Route path="/how-to-price-your-home" element={<GuidePage />} />
+            <Route path="/faq" element={<GuidePage />} />
             <Route path="/support" element={<Support />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="/privacy" element={<Privacy />} />

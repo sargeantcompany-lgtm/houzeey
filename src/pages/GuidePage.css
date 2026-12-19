@@ -1,0 +1,74 @@
+.guide-page { color: var(--text-primary); padding-bottom: 64px; }
+
+.guide-draft-banner {
+  padding: 12px 20px;
+  background: #fff4d6;
+  border-bottom: 1px solid #f0d58a;
+  color: #6b4e00;
+  font-size: .9rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.guide-page-body { max-width: 760px; padding-top: 40px; }
+.guide-page-body h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 500;
+  letter-spacing: -.03em;
+  line-height: 1.1;
+  margin: 6px 0 18px;
+  overflow-wrap: anywhere;
+}
+.guide-page-body h2 { font-size: 1.2rem; margin: 30px 0 8px; }
+.guide-page-body p { line-height: 1.7; color: var(--text-secondary); margin: 0 0 12px; }
+.guide-page-body a:not(.btn) { color: var(--green); font-weight: 600; }
+.guide-page-updated { font-size: .8rem; color: var(--text-secondary); margin: 0; }
+.guide-page-answer { font-size: 1.1rem; color: var(--text-primary) !important; }
+.guide-page-note { font-style: italic; margin-top: 28px !important; }
+
+.guide-steps { padding-left: 22px; margin: 16px 0 0; }
+.guide-steps li::marker { color: var(--green); font-weight: 800; }
+.guide-steps h2 { margin-top: 22px; }
+
+.guide-faq { border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+
+.guide-calc {
+  display: grid;
+  gap: 14px;
+  margin: 24px 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #f6faf8;
+}
+.guide-calc label { display: grid; gap: 6px; font-weight: 600; font-size: .92rem; }
+.guide-calc input:not([type='checkbox']) {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 1rem;
+}
+.guide-calc .guide-calc-check { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+.guide-calc .guide-calc-check input { width: 20px; height: 20px; }
+.guide-calc-result { font-size: 1.05rem; }
+.guide-calc-result strong { font-size: 1.4rem; color: var(--green); }
+
+.guide-page-cta {
+  margin-top: 40px;
+  padding: 22px;
+  border-radius: 12px;
+  background: #f2f7f5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.guide-page-cta p { margin: 0; color: var(--text-primary); font-weight: 600; }
+
+.admin-guides td a { color: var(--green); font-weight: 600; }
+.guide-admin-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: .9rem; }
+.guide-admin-table th, .guide-admin-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+@media (max-width: 700px) { .guide-admin-table th:nth-child(4), .guide-admin-table td:nth-child(4) { display: none; } }

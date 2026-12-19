@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { getSession } from '../auth'
 import AdminSolicitors from './AdminSolicitors'
+import AdminGuides from './AdminGuides'
 import { AdminAds, AdminAgents, AdminShares } from './AdminGrowth'
 import './Admin.css'
 
-const TABS = ['Overview', 'Users', 'Listings', 'Shares', 'Ad queue', "Buyer's agents", 'Solicitors']
+const TABS = ['Overview', 'Users', 'Listings', 'Shares', 'Ad queue', "Buyer's agents", 'Solicitors', 'Guide drafts']
 
 export default function Admin() {
   const session = getSession()
@@ -171,6 +172,7 @@ export default function Admin() {
         )}
 
         {tab === 'Solicitors' && <AdminSolicitors />}
+        {tab === 'Guide drafts' && <AdminGuides />}
         {tab === 'Shares' && <AdminShares />}
         {tab === 'Ad queue' && <AdminAds />}
         {tab === "Buyer's agents" && <AdminAgents />}
