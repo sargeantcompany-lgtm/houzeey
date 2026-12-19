@@ -2,6 +2,7 @@ import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
 import { checkIds } from '../middleware/ids.js'
+import { cleanDirectoryEntry } from '../solicitors.js'
 
 const router = Router()
 checkIds(router, 'id')
@@ -30,11 +31,10 @@ router.get('/stats', requireAuth, requireAdmin, async (req, res) => {
     const pendingOffers = await pool.query(
       "SELECT COUNT(*) FROM offers WHERE status = 'pending'"
     )
-    const pendingSolicitorReviews = await pool.query(`
-      SELECT COUNT(*)
-      FROM solicitor_reviews sr
-      JOIN listings l ON l.id = sr.listing_id
-      WHERE sr.status = 'pending' AND sr.expires_at > NOW() AND l.status = 'pending_review'
+    const noSolicitor = await pool.query(`
+      SELECT COUNT(*) FROM listings l
+      WHERE l.type = 'sale' AND l.status IN ('active', 'under_offer')
+        AND NOT EXISTS (SELECT 1 FROM listing_solicitors ls WHERE ls.listing_id = l.id)
     `)
 
     res.json({
@@ -45,7 +45,7 @@ router.get('/stats', requireAuth, requireAdmin, async (req, res) => {
       total_contacts: parseInt(contacts.rows[0].count),
       pending_verifications: parseInt(pendingVerifications.rows[0].count),
       pending_offers: parseInt(pendingOffers.rows[0].count),
-      pending_solicitor_reviews: parseInt(pendingSolicitorReviews.rows[0].count),
+      listings_without_solicitor: parseInt(noSolicitor.rows[0].count),
     })
   } catch (err) {
     console.error(err)
@@ -128,19 +128,10 @@ router.get('/listings', requireAuth, requireAdmin, async (req, res) => {
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
     const result = await pool.query(`
       SELECT l.*, u.name AS owner_name, u.email AS owner_email,
-        sr.status AS solicitor_review_status,
-        sr.solicitor_name, sr.solicitor_firm, sr.registration_number,
-        sr.registration_state, sr.reviewer_name, sr.reviewer_registration_number,
-        sr.reviewed_at, sr.notes AS solicitor_review_notes
+        ls.name AS solicitor_name, ls.firm AS solicitor_firm, ls.email AS solicitor_email,
+        ls.licence AS solicitor_licence, (ls.directory_id IS NOT NULL) AS solicitor_from_list
       FROM listings l JOIN users u ON l.user_id = u.id
-      LEFT JOIN LATERAL (
-        SELECT status, solicitor_name, solicitor_firm, registration_number,
-          registration_state, reviewer_name, reviewer_registration_number,
-          reviewed_at, notes
-        FROM solicitor_reviews
-        WHERE listing_id = l.id
-        ORDER BY created_at DESC LIMIT 1
-      ) sr ON TRUE
+      LEFT JOIN listing_solicitors ls ON ls.listing_id = l.id
       ${where}
       ORDER BY l.created_at DESC
       LIMIT $${params.length + 1} OFFSET $${params.length + 2}
@@ -158,18 +149,16 @@ router.put('/listings/:id', requireAuth, requireAdmin, async (req, res) => {
   const { status } = req.body
   try {
     const current = await pool.query(`
-      SELECT l.status, u.verified,
-        (SELECT sr.status FROM solicitor_reviews sr WHERE sr.listing_id = l.id ORDER BY sr.created_at DESC LIMIT 1) AS solicitor_review_status
+      SELECT l.status, u.verified
       FROM listings l JOIN users u ON u.id = l.user_id
       WHERE l.id = $1 AND l.type = 'sale'
     `, [req.params.id])
     if (!current.rowCount) return res.status(404).json({ error: 'Listing not found' })
-    if (status === 'active' && (
-      current.rows[0].status === 'pending_review' ||
-      !current.rows[0].verified ||
-      current.rows[0].solicitor_review_status !== 'approved'
-    )) {
-      return res.status(409).json({ error: 'This listing must be approved by its nominated solicitor before publication.' })
+    if (!['active', 'suspended', 'under_offer', 'sold', 'withdrawn'].includes(status)) {
+      return res.status(400).json({ error: 'Choose live, suspended, under offer, sold or withdrawn.' })
+    }
+    if (status === 'active' && !current.rows[0].verified) {
+      return res.status(409).json({ error: "The owner's ID isn't verified, so this listing can't go live." })
     }
 
     const result = await pool.query(
@@ -192,6 +181,66 @@ router.delete('/listings/:id', requireAuth, requireAdmin, async (req, res) => {
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Failed to delete listing' })
+  }
+})
+
+// ---------- Solicitor list (owners choose from it when listing) ----------
+const DIRECTORY_FIELDS = 'id, firm, contact_name, phone, email, states, suburbs, hidden, created_at, updated_at'
+
+// GET /api/admin/solicitors — every firm, hidden ones too
+router.get('/solicitors', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT ${DIRECTORY_FIELDS},
+        (SELECT COUNT(*)::int FROM listing_solicitors ls WHERE ls.directory_id = d.id) AS listings
+      FROM solicitor_directory d ORDER BY hidden, firm`)
+    res.json(result.rows)
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Could not load the solicitor list.' })
+  }
+})
+
+// POST /api/admin/solicitors
+router.post('/solicitors', requireAuth, requireAdmin, async (req, res) => {
+  const { value, error } = cleanDirectoryEntry(req.body)
+  if (error) return res.status(400).json({ error })
+  try {
+    const result = await pool.query(`
+      INSERT INTO solicitor_directory (firm, contact_name, phone, email, states, suburbs)
+      VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${DIRECTORY_FIELDS}`,
+    [value.firm, value.contact_name, value.phone, value.email, value.states, value.suburbs])
+    res.status(201).json(result.rows[0])
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Could not add the firm.' })
+  }
+})
+
+// PUT /api/admin/solicitors/:id — edit the details, or { hidden: true|false } on its own
+router.put('/solicitors/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const keys = Object.keys(req.body || {})
+    let result
+    if (keys.length === 1 && keys[0] === 'hidden') {
+      result = await pool.query(
+        `UPDATE solicitor_directory SET hidden = $1, updated_at = NOW() WHERE id = $2 RETURNING ${DIRECTORY_FIELDS}`,
+        [req.body.hidden === true, req.params.id])
+    } else {
+      const { value, error } = cleanDirectoryEntry(req.body)
+      if (error) return res.status(400).json({ error })
+      result = await pool.query(`
+        UPDATE solicitor_directory SET firm = $1, contact_name = $2, phone = $3, email = $4, states = $5, suburbs = $6,
+          hidden = COALESCE($7, hidden), updated_at = NOW()
+        WHERE id = $8 RETURNING ${DIRECTORY_FIELDS}`,
+      [value.firm, value.contact_name, value.phone, value.email, value.states, value.suburbs,
+        typeof req.body.hidden === 'boolean' ? req.body.hidden : null, req.params.id])
+    }
+    if (!result.rowCount) return res.status(404).json({ error: 'Firm not found.' })
+    res.json(result.rows[0])
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Could not save the firm.' })
   }
 })
 

@@ -17,7 +17,7 @@ export default function Privacy() {
             <ul>
               <li><strong>Account data:</strong> name, email address, phone number and buyer or seller account role</li>
               <li><strong>Listing data:</strong> property address, photos, description, price</li>
-              <li><strong>Legal review data:</strong> nominated solicitor or conveyancer contact and registration details, and their review response</li>
+              <li><strong>Solicitor details:</strong> the name, firm, contact details and licence number of the solicitor or conveyancer you add, and any review response from earlier listings</li>
               <li><strong>Identity verification:</strong> the result of your ID check (verified or not), the check's reference number and the date. Houzeey does not keep copies of your ID document or selfie.</li>
               <li><strong>Transaction data:</strong> offer amounts and property-sale communications</li>
               <li><strong>Communications:</strong> messages sent through the platform</li>

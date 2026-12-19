@@ -13,7 +13,7 @@ const GUIDES = [
     "In the description, mention what photos can't show: the street, the natural light, the walk to transport or shops, and recent updates. Keep everything accurate and use current photos.",
   ] },
   { id: 'solicitor', title: 'Your solicitor, identity checks and disclosure', read: '5 min read', body: [
-    'Before your listing goes live on Houzeey, your solicitor or conveyancer reviews it and confirms they have completed identity and anti-money-laundering (AML) checks on you.',
+    'You can list on Houzeey before you choose a solicitor or conveyancer, but you need one before you accept an offer. Pick one from Houzeey’s list or add your own, from the listing form or later from My listings. They handle identity and anti-money-laundering (AML) checks on you.',
     'Most states require disclosure documents to be given to a buyer before they sign: for example a Form 2 seller disclosure statement in Queensland, a Section 32 vendor statement in Victoria, or a contract with prescribed documents in NSW. Engage your solicitor early so these are ready before you take serious offers.',
     'Once an offer is accepted, both sides add their solicitor or conveyancer on the Offers page. Houzeey emails them the agreed terms, and you follow each step (identity, AML, disclosure, contract, deposit, settlement) on a shared checklist.',
   ] },

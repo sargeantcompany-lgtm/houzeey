@@ -81,22 +81,19 @@ router.post('/:token', async (req, res) => {
       WHERE id = $5
     `, [status, String(reviewer_name).trim(), String(registration_number).trim(), String(notes || '').trim() || null, review.rows[0].id])
 
-    const published = await client.query(`
-      UPDATE listings SET status = $1, updated_at = NOW()
-      WHERE id = $2 AND type = 'sale' AND status = 'pending_review'
+    // Older review links only: listings no longer wait for a solicitor to go live.
+    await client.query(`
+      UPDATE listings SET status = 'active', updated_at = NOW()
+      WHERE id = $1 AND type = 'sale' AND status = 'pending_review' AND $2::boolean
         AND EXISTS (SELECT 1 FROM users WHERE users.id = listings.user_id AND users.verified = TRUE)
-    `, [decision === 'approved' ? 'active' : 'needs_changes', review.rows[0].listing_id])
-    if (!published.rowCount) {
-      await client.query('ROLLBACK')
-      return res.status(409).json({ error: 'The seller identity is not verified, so this listing cannot be published yet.' })
-    }
+    `, [review.rows[0].listing_id, decision === 'approved'])
 
     await client.query('COMMIT')
     res.json({
       status,
       message: decision === 'approved'
-        ? 'Thank you. Your attestation has been recorded and the private sale listing is now published.'
-        : 'Your requested changes have been recorded. The property will remain unpublished.',
+        ? 'Thank you. Your review has been recorded.'
+        : 'Your requested changes have been recorded and the owner can see them.',
     })
   } catch (error) {
     await client.query('ROLLBACK')

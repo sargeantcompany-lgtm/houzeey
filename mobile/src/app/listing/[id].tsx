@@ -159,7 +159,7 @@ export default function ListingScreen() {
                 <Text style={styles.sellerName}>{listing.seller_name}</Text>
                 {listing.seller_verified && <Icon name="check" size={15} color={colors.brand} />}
               </View>
-              {listing.seller_verified && <Text style={styles.sellerNote}>Identity verified · contract checked by a solicitor</Text>}
+              {listing.seller_verified && <Text style={styles.sellerNote}>Owner’s ID verified</Text>}
             </View>
           </View>
 

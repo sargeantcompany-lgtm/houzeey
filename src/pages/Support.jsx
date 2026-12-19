@@ -178,7 +178,7 @@ function FaqItem({ q, a }) {
 }
 
 const FAQS = [
-  { q: 'How do I list my property?', a: 'Log in, click "Sell" in the nav, and follow the steps. Your solicitor or conveyancer then reviews the details before your listing goes live.' },
+  { q: 'How do I list my property?', a: 'Log in, click "Sell" in the nav, and follow the steps. Your home goes live once you publish it. You can add your solicitor or conveyancer then or later, but you need one before you accept an offer.' },
   { q: 'Are there any listing fees?', a: 'Houzeey is free for owners. There are no listing fees or paid upgrades.' },
   { q: 'How do inspections work?', a: "Buyers watch your video tour first, then register their interest in your home. They come qualified, with the standard questions already answered: Is their finance approved? Can they settle in 30, 60 or 90 days? Do they need to sell their own home first? You can add up to five questions of your own, and buyers answer them before they can request an inspection. When a buyer feels like the right fit, they request a time and you choose whether to confirm it. You can also invite serious buyers to a live open home on Zoom, Google Meet, YouTube or a similar app, where they ask questions in the chat as you walk through. It's like online dating: get to know your buyers first, then confirm the inspections you're comfortable with." },
   { q: 'How does the offer process work?', a: 'Buyers submit a structured offer through the platform. Sellers can accept, reject, or counter. All activity is logged with timestamps.' },

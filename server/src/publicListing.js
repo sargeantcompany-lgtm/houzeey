@@ -47,7 +47,6 @@ export function maskAddress(l, viewerId = null) {
   return l
 }
 
-// A listing is public when it is a sale listing by a verified private seller whose solicitor approved it.
+// A listing is public when it is a sale listing by an ID-verified private seller.
 export const PUBLIC_LISTING_SQL = `
-  l.type = 'sale' AND u.role IN ('buyer', 'seller') AND u.verified = TRUE
-  AND (SELECT status FROM solicitor_reviews WHERE listing_id = l.id ORDER BY created_at DESC LIMIT 1) = 'approved'`
+  l.type = 'sale' AND u.role IN ('buyer', 'seller') AND u.verified = TRUE`

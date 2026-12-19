@@ -30,15 +30,15 @@ export default function Terms() {
               <li>All information provided is accurate and not misleading</li>
               <li>You will comply with all applicable Australian consumer law obligations</li>
               <li>You will not list properties you do not have rights over</li>
-              <li>You will provide contact details for your solicitor or conveyancer to review the listing before it is published</li>
+              <li>You will add a solicitor or conveyancer before you accept an offer</li>
             </ul>
-            <p>A listing remains unpublished until the nominated legal representative submits an attestation. Houzeey records the response but does not independently verify the representative's registration, ownership, title, source documents or the truth of listing information. Houzeey may remove listings at its discretion without notice if they breach these Terms or applicable laws.</p>
+            <p>A listing is published once the owner&apos;s identity has been verified. Houzeey does not independently verify ownership, title, source documents or the truth of listing information. Houzeey may remove listings at its discretion without notice if they breach these Terms or applicable laws.</p>
 
             <h2>5. Offers and Transactions</h2>
             <p>Houzeey provides tools for submitting, negotiating and accepting offers. However, an offer submitted through Houzeey is <em>not</em> legally binding until a formal contract is signed by both parties and witnessed appropriately. Houzeey's letter of offer tool is for indicative purposes only and does not constitute a binding contract of sale.</p>
 
-            <h2>6. Professional Review</h2>
-            <p>A solicitor or conveyancer review is an attestation submitted through a secure invitation link. It is not a title search, legal opinion from Houzeey, guarantee of ownership, or substitute for a buyer's own due diligence and legal advice.</p>
+            <h2>6. Solicitors and Conveyancers</h2>
+            <p>Each party chooses and engages their own solicitor or conveyancer. Houzeey may show a list of firms that owners can choose from. Firms on the list are independent of Houzeey, Houzeey does not check their registration or recommend any firm, and being on the list is not legal advice from Houzeey or a substitute for a buyer&apos;s own due diligence and legal advice.</p>
 
             <h2>7. Payments</h2>
             <p>Houzeey does not hold deposit or settlement funds in connection with a property sale. Buyers and sellers must arrange payments and settlement through their own legal and financial representatives.</p>

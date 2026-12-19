@@ -1,16 +1,14 @@
 import { Router } from 'express'
-import crypto from 'crypto'
 import { body, validationResult } from 'express-validator'
 import pool from '../db.js'
 import { requireAuth, optionalAuth } from '../middleware/auth.js'
 import { checkIds } from '../middleware/ids.js'
-import { cleanEmail } from '../accounts.js'
 import { upload } from '../middleware/upload.js'
 import { saveImage } from '../services/imageStorage.js'
 import { createPlaybackUrls, isBucketConfigured } from '../services/videoStorage.js'
-import { escapeHtml, sendEmail, siteUrl } from '../email.js'
 import { liveOpenHomes } from './social.js'
 import { maskAddress, publicUrl } from '../publicListing.js'
+import { saveListingSolicitor, solicitorFromChoice } from '../solicitors.js'
 
 // Form fields arrive as strings; undefined means "not sent".
 const parseShowAddress = v => v === undefined ? null : [true, 'true', '1', 'on', 'yes'].includes(v)
@@ -85,7 +83,7 @@ router.get('/', optionalAuth, async (req, res) => {
     return res.status(400).json({ error: 'Minimum land size cannot exceed maximum land size.' })
   }
 
-  const conditions = ["l.status IN ('active', 'under_offer')", "l.type = 'sale'", "u.role IN ('buyer', 'seller')", "u.verified = TRUE", "sr.status = 'approved'"]
+  const conditions = ["l.status IN ('active', 'under_offer')", "l.type = 'sale'", "u.role IN ('buyer', 'seller')", "u.verified = TRUE"]
   const params = []
   let p = 1
 
@@ -156,16 +154,18 @@ router.get('/my', requireAuth, async (req, res) => {
       SELECT
         l.*,
         sr.status AS solicitor_review_status,
-        sr.expires_at AS solicitor_review_expires_at,
+        ls.name AS solicitor_name, ls.firm AS solicitor_firm, ls.email AS solicitor_email,
+        ls.phone AS solicitor_phone, ls.licence AS solicitor_licence, ls.directory_id AS solicitor_directory_id,
         (SELECT url FROM listing_images WHERE listing_id = l.id ORDER BY display_order LIMIT 1) AS primary_image,
         (SELECT COUNT(*) FROM messages m JOIN conversations c ON m.conversation_id = c.id WHERE c.listing_id = l.id) AS enquiries,
         (SELECT COUNT(*)::int FROM listing_interest WHERE listing_id = l.id AND withdrawn_at IS NULL) AS interested_count
       FROM listings l
       JOIN users u ON u.id = l.user_id
       LEFT JOIN LATERAL (
-        SELECT status, expires_at FROM solicitor_reviews
+        SELECT status FROM solicitor_reviews
         WHERE listing_id = l.id ORDER BY created_at DESC LIMIT 1
       ) sr ON TRUE
+      LEFT JOIN listing_solicitors ls ON ls.listing_id = l.id
       WHERE l.user_id = $1 AND l.type = 'sale' AND u.role IN ('buyer', 'seller')
       ORDER BY l.created_at DESC
     `, [req.user.id])
@@ -194,7 +194,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
         WHERE listing_id = l.id ORDER BY created_at DESC LIMIT 1
       ) sr ON TRUE
       WHERE l.id = $1 AND l.type = 'sale' AND u.role IN ('buyer', 'seller') AND u.verified = TRUE
-        AND (l.user_id = $2 OR (l.status IN ('active', 'under_offer') AND sr.status = 'approved'))
+        AND (l.user_id = $2 OR l.status IN ('active', 'under_offer'))
     `, [req.params.id, req.user?.id || null])
 
     if (result.rows.length === 0) return res.status(404).json({ error: 'Listing not found' })
@@ -273,12 +273,6 @@ router.post('/', requireAuth, upload.array('images', 20), [
   body('price').isFloat({ min: 0, max: 9999999999 }).withMessage('Enter the asking price as a number, like 850000.'),
   body('price_display').optional().isIn(['exact', 'contact', 'range']).withMessage('Choose how the price is shown.'),
   body('price_max').optional({ values: 'falsy' }).isFloat({ min: 0, max: 9999999999 }).withMessage('Enter the top price as a number, like 900000.'),
-  requiredText('solicitor_name', "Enter your solicitor or conveyancer's name.", 255),
-  requiredText('solicitor_firm', 'Enter the name of their firm.', 255),
-  body('solicitor_email').customSanitizer(cleanEmail).isEmail().withMessage('Enter a valid work email, like name@lawfirm.com.au.'),
-  body('solicitor_phone').optional({ values: 'falsy' }).trim().isLength({ max: 50 }).withMessage('Keep this under 50 characters.'),
-  requiredText('solicitor_registration_number', 'Enter their registration number.', 100),
-  body('solicitor_state').isIn(STATES).withMessage('Choose the state they are registered in.'),
 ], async (req, res) => {
   const errors = validationResult(req)
   if (!errors.isEmpty()) {
@@ -288,8 +282,6 @@ router.post('/', requireAuth, upload.array('images', 20), [
   const {
     type, property_type, title, address, suburb, state, postcode,
     beds, baths, cars, land_size, description, price, price_display, price_max,
-    solicitor_name, solicitor_firm, solicitor_email, solicitor_phone,
-    solicitor_registration_number, solicitor_state,
   } = req.body
 
   if (price_display === 'range' && (!price_max || Number(price_max) <= Number(price))) {
@@ -308,9 +300,10 @@ router.post('/', requireAuth, upload.array('images', 20), [
     return res.status(403).json({ error: 'Verify your identity before creating a private sale listing.' })
   }
 
-  const reviewToken = crypto.randomBytes(32).toString('hex')
-  const reviewTokenHash = crypto.createHash('sha256').update(reviewToken).digest('hex')
-  const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
+  // The solicitor is optional: added now, chosen from Houzeey's list, or added later.
+  const chosen = await solicitorFromChoice(req.body)
+  if (chosen.errors) return fieldErrors(res, chosen.errors)
+
   let client
   let committed = false
   let listing
@@ -322,7 +315,7 @@ router.post('/', requireAuth, upload.array('images', 20), [
       INSERT INTO listings
         (user_id, type, property_type, title, address, suburb, state, postcode,
          beds, baths, cars, land_size, description, price, price_display, price_max, features, show_address, status)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'pending_review')
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'active')
       RETURNING *
     `, [
       req.user.id, type, property_type, title, address, suburb, state, postcode,
@@ -333,16 +326,7 @@ router.post('/', requireAuth, upload.array('images', 20), [
 
     listing = result.rows[0]
 
-    await client.query(`
-      INSERT INTO solicitor_reviews
-        (listing_id, solicitor_name, solicitor_firm, solicitor_email, solicitor_phone,
-         registration_number, registration_state, token_hash, expires_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-    `, [
-      listing.id, solicitor_name.trim(), solicitor_firm.trim(), solicitor_email,
-      String(solicitor_phone || '').trim() || null, solicitor_registration_number.trim(),
-      solicitor_state, reviewTokenHash, expiresAt,
-    ])
+    if (chosen.solicitor) await saveListingSolicitor(client, listing.id, chosen.solicitor)
 
     if (req.files && req.files.length > 0) {
       for (let i = 0; i < req.files.length; i++) {
@@ -363,132 +347,60 @@ router.post('/', requireAuth, upload.array('images', 20), [
     if (client) client.release()
   }
 
-  const reviewUrl = `${siteUrl()}/solicitor-review/${reviewToken}`
-  const safeSolicitorName = escapeHtml(solicitor_name)
-  const safeTitle = escapeHtml(title)
-  const safeSuburb = escapeHtml(suburb)
-  const safeState = escapeHtml(state)
-  const safePostcode = escapeHtml(postcode)
-  try {
-    await sendEmail({
-      to: solicitor_email,
-      subject: 'Houzeey: review requested for a private property listing',
-      text: `Hello ${solicitor_name},\n\n${seller.rows[0].role === 'seller' ? 'A private seller' : 'A Houzeey member'} has asked you to review the property details for ${title} at ${suburb}, ${state} ${postcode}.\n\nReview the details and attest or request corrections here: ${reviewUrl}\n\nThis review link expires in 14 days. Houzeey records your attestation but does not independently verify your professional registration.\n`,
-      html: `<p>Hello ${safeSolicitorName},</p><p>A Houzeey member has asked you to review the property details for <strong>${safeTitle}</strong> at ${safeSuburb}, ${safeState} ${safePostcode}.</p><p><a href="${reviewUrl}">Review the listing details</a>. This link expires in 14 days.</p><p>Houzeey records your attestation but does not independently verify your professional registration.</p>`,
-    })
-  } catch (err) {
-    console.error('Solicitor invitation email failed:', err)
-    try {
-      await pool.query(
-        "DELETE FROM listings WHERE id = $1 AND user_id = $2 AND status = 'pending_review'",
-        [listing.id, req.user.id]
-      )
-    } catch (cleanupError) {
-      console.error('Could not remove listing after failed solicitor invitation:', cleanupError)
-      return res.status(500).json({
-        error: 'The solicitor invitation failed and the listing could not be cleaned up. Contact support before retrying.',
-      })
-    }
-    return res.status(502).json({
-      error: 'The solicitor invitation could not be sent, so the listing was not submitted. Check the email settings or contact support.',
-    })
-  }
-
+  listing.has_solicitor = Boolean(chosen.solicitor)
   res.status(201).json(listing)
 })
 
-router.post('/:id/solicitor-review/resend', requireAuth, async (req, res) => {
-  const reviewToken = crypto.randomBytes(32).toString('hex')
-  const reviewTokenHash = crypto.createHash('sha256').update(reviewToken).digest('hex')
-  const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
-  let client
-  let review
-  let listing
-  let committed = false
+// The owner's solicitor or conveyancer for a listing. Only the owner can see or change it.
+async function ownListing(req, res) {
+  const found = await pool.query("SELECT id FROM listings WHERE id = $1 AND user_id = $2 AND type = 'sale'", [req.params.id, req.user.id])
+  if (!found.rowCount) { res.status(404).json({ error: 'Listing not found.' }); return false }
+  return true
+}
+
+// GET /api/listings/:id/solicitor
+router.get('/:id/solicitor', requireAuth, async (req, res) => {
   try {
-    client = await pool.connect()
-    await client.query('BEGIN')
-    const result = await client.query(`
-      SELECT l.id, l.title, l.suburb, l.state, l.postcode, l.status,
-        u.role, u.verified,
-        sr.solicitor_name, sr.solicitor_firm, sr.solicitor_email, sr.solicitor_phone,
-        sr.registration_number, sr.registration_state, sr.status AS review_status
-      FROM listings l
-      JOIN users u ON u.id = l.user_id
-      LEFT JOIN LATERAL (
-        SELECT * FROM solicitor_reviews
-        WHERE listing_id = l.id ORDER BY created_at DESC LIMIT 1
-      ) sr ON TRUE
-      WHERE l.id = $1 AND l.user_id = $2 AND l.type = 'sale'
-      FOR UPDATE OF l
-    `, [req.params.id, req.user.id])
-    if (!result.rowCount) {
-      await client.query('ROLLBACK')
-      return res.status(404).json({ error: 'Listing not found.' })
-    }
-
-    listing = result.rows[0]
-    if (!['buyer', 'seller'].includes(listing.role)) {
-      await client.query('ROLLBACK')
-      return res.status(403).json({ error: 'Only private buyer or seller accounts can manage sale listings.' })
-    }
-    if (!listing.verified) {
-      await client.query('ROLLBACK')
-      return res.status(403).json({ error: 'Verify your identity before requesting a solicitor review.' })
-    }
-    if (listing.status !== 'pending_review' || listing.review_status !== 'pending') {
-      await client.query('ROLLBACK')
-      return res.status(409).json({ error: 'There is no pending solicitor review to resend.' })
-    }
-
-    review = result.rows[0]
-    await client.query(
-      "UPDATE solicitor_reviews SET status = 'superseded' WHERE listing_id = $1 AND status = 'pending'",
-      [listing.id]
-    )
-    await client.query(`
-      INSERT INTO solicitor_reviews
-        (listing_id, solicitor_name, solicitor_firm, solicitor_email, solicitor_phone,
-         registration_number, registration_state, token_hash, expires_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-    `, [
-      listing.id, review.solicitor_name, review.solicitor_firm, review.solicitor_email,
-      review.solicitor_phone, review.registration_number, review.registration_state,
-      reviewTokenHash, expiresAt,
-    ])
-    await client.query('COMMIT')
-    committed = true
-  } catch (error) {
-    if (client && !committed) await client.query('ROLLBACK')
-    console.error(error)
-    return res.status(500).json({ error: 'Could not renew the solicitor review link.' })
-  } finally {
-    if (client) client.release()
+    if (!(await ownListing(req, res))) return
+    const s = await pool.query('SELECT directory_id, name, firm, email, phone, licence, updated_at FROM listing_solicitors WHERE listing_id = $1', [req.params.id])
+    res.json({ solicitor: s.rows[0] || null })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Could not load the solicitor.' })
   }
+})
 
-  const reviewUrl = `${siteUrl()}/solicitor-review/${reviewToken}`
+// PUT /api/listings/:id/solicitor — body { solicitor_choice: 'now' | 'list', ... }
+router.put('/:id/solicitor', requireAuth, async (req, res) => {
   try {
-    await sendEmail({
-      to: review.solicitor_email,
-      subject: 'Houzeey: review requested for a private property listing',
-      text: `Hello ${review.solicitor_name},\n\nPlease review the private sale listing for ${listing.title} at ${listing.suburb}, ${listing.state} ${listing.postcode}: ${reviewUrl}\n\nThis review link expires in 14 days. Houzeey records your attestation but does not independently verify your professional registration.\n`,
-      html: `<p>Hello ${escapeHtml(review.solicitor_name)},</p><p>Please review the private sale listing for <strong>${escapeHtml(listing.title)}</strong> at ${escapeHtml(listing.suburb)}, ${escapeHtml(listing.state)} ${escapeHtml(listing.postcode)}.</p><p><a href="${reviewUrl}">Review the listing details</a>. This link expires in 14 days.</p><p>Houzeey records your attestation but does not independently verify your professional registration.</p>`,
-    })
-  } catch (error) {
-    console.error('Solicitor review resend failed:', error)
-    return res.status(502).json({ error: 'The listing remains private, but the invitation could not be sent. Please retry or contact support.' })
+    if (!(await ownListing(req, res))) return
+    const body = { ...req.body, solicitor_choice: req.body.solicitor_choice || (req.body.solicitor_directory_id ? 'list' : 'now') }
+    if (body.solicitor_choice === 'later') return res.status(400).json({ error: 'Add a solicitor, or choose one from the list.' })
+    const chosen = await solicitorFromChoice(body)
+    if (chosen.errors) return fieldErrors(res, chosen.errors)
+    await saveListingSolicitor(pool, req.params.id, chosen.solicitor)
+    const s = await pool.query('SELECT directory_id, name, firm, email, phone, licence, updated_at FROM listing_solicitors WHERE listing_id = $1', [req.params.id])
+    res.json({ solicitor: s.rows[0] })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Could not save the solicitor.' })
   }
+})
 
-  res.json({ sent: true, expires_at: expiresAt })
+// DELETE /api/listings/:id/solicitor
+router.delete('/:id/solicitor', requireAuth, async (req, res) => {
+  try {
+    if (!(await ownListing(req, res))) return
+    await pool.query('DELETE FROM listing_solicitors WHERE listing_id = $1', [req.params.id])
+    res.json({ solicitor: null })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Could not remove the solicitor.' })
+  }
 })
 
 // PUT /api/listings/:id
 router.put('/:id', requireAuth, upload.array('images', 20), async (req, res) => {
-  const propertyFields = [
-    'type', 'property_type', 'title', 'address', 'suburb', 'state', 'postcode',
-    'beds', 'baths', 'cars', 'land_size', 'description', 'price', 'price_display', 'price_max',
-  ]
-  const propertyChanged = propertyFields.some(field => Object.hasOwn(req.body, field))
   const requestedStatus = req.body.status
   if (requestedStatus && !['active', 'under_offer', 'sold', 'withdrawn'].includes(requestedStatus)) {
     return res.status(400).json({ error: 'Invalid listing status.' })
@@ -497,46 +409,25 @@ router.put('/:id', requireAuth, upload.array('images', 20), async (req, res) => 
     return res.status(400).json({ error: 'Houzeey only accepts private property sales.' })
   }
 
-  const reviewToken = propertyChanged ? crypto.randomBytes(32).toString('hex') : null
-  const reviewTokenHash = reviewToken ? crypto.createHash('sha256').update(reviewToken).digest('hex') : null
-  const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
-  let reviewInvite
-  let updatedListing
-  let committed = false
-  const client = await pool.connect()
   try {
-    await client.query('BEGIN')
-    const existing = await client.query(
-      'SELECT l.user_id, l.type, l.status, u.role FROM listings l JOIN users u ON u.id = l.user_id WHERE l.id = $1 FOR UPDATE OF l',
+    const existing = await pool.query(
+      'SELECT l.user_id, l.type, l.status, u.role, u.verified FROM listings l JOIN users u ON u.id = l.user_id WHERE l.id = $1',
       [req.params.id]
     )
-    if (!existing.rowCount) {
-      await client.query('ROLLBACK')
-      return res.status(404).json({ error: 'Listing not found' })
-    }
-    if (existing.rows[0].user_id !== req.user.id) {
-      await client.query('ROLLBACK')
-      return res.status(403).json({ error: 'Not your listing' })
-    }
-    if (existing.rows[0].type !== 'sale') {
-      await client.query('ROLLBACK')
-      return res.status(403).json({ error: 'Only private sale listings are supported.' })
-    }
-    if (!['buyer', 'seller'].includes(existing.rows[0].role)) {
-      await client.query('ROLLBACK')
+    if (!existing.rowCount) return res.status(404).json({ error: 'Listing not found' })
+    const current = existing.rows[0]
+    if (current.user_id !== req.user.id) return res.status(403).json({ error: 'Not your listing' })
+    if (current.type !== 'sale') return res.status(403).json({ error: 'Only private sale listings are supported.' })
+    if (!['buyer', 'seller'].includes(current.role)) {
       return res.status(403).json({ error: 'Only private buyer or seller accounts can manage sale listings.' })
     }
-    if (requestedStatus && ['pending_review', 'needs_changes'].includes(existing.rows[0].status)) {
-      await client.query('ROLLBACK')
-      return res.status(409).json({ error: 'A solicitor review must be completed before changing this listing status.' })
+    // Listings go live without a solicitor's approval; the owner's verified ID is what counts.
+    if (requestedStatus === 'active' && current.status !== 'active') {
+      if (!current.verified) return res.status(403).json({ error: 'Verify your ID before putting your home on the market.' })
+      if (current.status === 'sold') return res.status(409).json({ error: 'This home is marked as sold. List it again as a new listing.' })
     }
-    if (requestedStatus === 'active' && existing.rows[0].status !== 'active') {
-      await client.query('ROLLBACK')
-      return res.status(409).json({ error: 'A sale listing can only be published after its solicitor review is approved.' })
-    }
-    if (['under_offer', 'sold'].includes(requestedStatus) && !['active', 'under_offer'].includes(existing.rows[0].status)) {
-      await client.query('ROLLBACK')
-      return res.status(409).json({ error: 'A listing must be published before it can be marked under offer or sold.' })
+    if (['under_offer', 'sold'].includes(requestedStatus) && !['active', 'under_offer'].includes(current.status)) {
+      return res.status(409).json({ error: 'A listing must be live before it can be marked under offer or sold.' })
     }
 
     const {
@@ -544,22 +435,7 @@ router.put('/:id', requireAuth, upload.array('images', 20), async (req, res) => 
       beds, baths, cars, land_size, description, price, price_display, price_max,
     } = req.body
 
-    if (propertyChanged) {
-      const review = await client.query(`
-        SELECT solicitor_name, solicitor_firm, solicitor_email, solicitor_phone,
-          registration_number, registration_state
-        FROM solicitor_reviews
-        WHERE listing_id = $1
-        ORDER BY created_at DESC LIMIT 1
-      `, [req.params.id])
-      if (!review.rowCount) {
-        await client.query('ROLLBACK')
-        return res.status(409).json({ error: 'This listing needs a legal review invitation before its details can be changed.' })
-      }
-      reviewInvite = review.rows[0]
-    }
-
-    const result = await client.query(`
+    const result = await pool.query(`
       UPDATE listings SET
         type = COALESCE($1, type),
         property_type = COALESCE($2, property_type),
@@ -576,60 +452,20 @@ router.put('/:id', requireAuth, upload.array('images', 20), async (req, res) => 
         price = COALESCE($13, price),
         price_display = COALESCE($14, price_display),
         price_max = COALESCE($15, price_max),
-        status = CASE WHEN $16::boolean THEN 'pending_review' ELSE COALESCE($17, status) END,
-        show_address = COALESCE($19::boolean, show_address),
+        status = COALESCE($16, status),
+        show_address = COALESCE($18::boolean, show_address),
         updated_at = NOW()
-      WHERE id = $18
+      WHERE id = $17
       RETURNING *
     `, [type, property_type, title, address, suburb, state, postcode,
-        beds, baths, cars, land_size, description, price, price_display, price_max, propertyChanged, requestedStatus || null,
+        beds, baths, cars, land_size, description, price, price_display, price_max, requestedStatus || null,
         req.params.id, parseShowAddress(req.body.show_address)])
 
-    updatedListing = result.rows[0]
-
-    if (propertyChanged) {
-      await client.query(`
-        UPDATE solicitor_reviews SET status = 'superseded'
-        WHERE listing_id = $1 AND status = 'pending'
-      `, [req.params.id])
-      await client.query(`
-        INSERT INTO solicitor_reviews
-          (listing_id, solicitor_name, solicitor_firm, solicitor_email, solicitor_phone,
-           registration_number, registration_state, token_hash, expires_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-      `, [
-        req.params.id, reviewInvite.solicitor_name, reviewInvite.solicitor_firm,
-        reviewInvite.solicitor_email, reviewInvite.solicitor_phone,
-        reviewInvite.registration_number, reviewInvite.registration_state, reviewTokenHash, expiresAt,
-      ])
-    }
-
-    await client.query('COMMIT')
-    committed = true
+    res.json(result.rows[0])
   } catch (err) {
-    if (!committed) await client.query('ROLLBACK')
     console.error(err)
-    return res.status(500).json({ error: 'Failed to update listing' })
-  } finally {
-    client.release()
+    res.status(500).json({ error: 'Failed to update listing' })
   }
-
-  if (propertyChanged) {
-    const reviewUrl = `${siteUrl()}/solicitor-review/${reviewToken}`
-    try {
-      await sendEmail({
-        to: reviewInvite.solicitor_email,
-        subject: 'Houzeey: updated private listing needs another review',
-        text: `Hello ${reviewInvite.solicitor_name},\n\nThe seller has updated the property details for ${updatedListing.title}. Please review the updated information before it is published: ${reviewUrl}\n\nThis review link expires in 14 days. Houzeey records your attestation but does not independently verify professional registration.\n`,
-        html: `<p>Hello ${escapeHtml(reviewInvite.solicitor_name)},</p><p>The seller has updated the property details for <strong>${escapeHtml(updatedListing.title)}</strong>. Please review the current information before it is published.</p><p><a href="${reviewUrl}">Review the updated listing</a>. This link expires in 14 days.</p><p>Houzeey records your attestation but does not independently verify professional registration.</p>`,
-      })
-    } catch (err) {
-      console.error('Solicitor re-review email failed:', err)
-      return res.status(502).json({ error: 'Your changes are saved but the solicitor re-review email could not be sent. Please contact support.' })
-    }
-  }
-
-  res.json(updatedListing)
 })
 
 // DELETE /api/listings/:id

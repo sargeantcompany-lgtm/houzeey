@@ -3,16 +3,74 @@ import { Link, useLocation } from 'react-router-dom'
 import { api } from '../api'
 import { Cover, FeatureLine, priceText, timeAgo, toast } from '../craft/ui'
 import BuyerProfile, { Answers } from '../components/BuyerProfile'
+import SolicitorPicker from '../components/SolicitorPicker'
+import { EMPTY_SOLICITOR, solicitorPayload, solicitorProblems } from '../solicitorForm'
 
 const STATUS = {
-  pending_review: ['Awaiting solicitor review', 'is-wait'],
-  changes_requested: ['Changes requested', 'is-turn'],
+  pending_review: ['Not live yet', 'is-wait'],
+  needs_changes: ['Not live yet', 'is-turn'],
   active: ['Live', 'is-ok'],
   under_offer: ['Under offer', 'is-offer'],
   sold: ['Sold', 'is-sold'],
   withdrawn: ['Withdrawn', 'is-muted'],
 }
 const VIDEO = { uploading: 'Video uploading', processing: 'Video processing…', ready: 'Video tour live', failed: 'Video failed – re-upload it from Edit' }
+
+// The owner's solicitor or conveyancer for one listing: shown, added or changed.
+function SolicitorPanel({ listing, onSaved, autoOpen }) {
+  const has = Boolean(listing.solicitor_name)
+  const [editing, setEditing] = useState(Boolean(autoOpen) && !has)
+  const [value, setValue] = useState({ ...EMPTY_SOLICITOR, choice: 'now' })
+  useEffect(() => {
+    if (autoOpen) document.getElementById(`solicitor-${listing.id}`)?.scrollIntoView({ block: 'center' })
+  }, [autoOpen, listing.id])
+  const [errors, setErrors] = useState({})
+  const [saving, setSaving] = useState(false)
+
+  function start() {
+    setValue(has && !listing.solicitor_directory_id
+      ? { ...EMPTY_SOLICITOR, choice: 'now', name: listing.solicitor_name || '', firm: listing.solicitor_firm || '', email: listing.solicitor_email || '', phone: listing.solicitor_phone || '', licence: listing.solicitor_licence || '' }
+      : { ...EMPTY_SOLICITOR, choice: listing.solicitor_directory_id ? 'list' : 'now', directory_id: listing.solicitor_directory_id || '' })
+    setErrors({}); setEditing(true)
+  }
+
+  async function save(e) {
+    e.preventDefault()
+    const found = solicitorProblems(value)
+    setErrors(found)
+    if (Object.keys(found).length) return
+    setSaving(true)
+    try {
+      await api.listings.setSolicitor(listing.id, solicitorPayload(value))
+      toast('Solicitor saved'); setEditing(false); onSaved()
+    } catch (err) {
+      if (err.fields) setErrors(err.fields)
+      toast(err.message)
+    } finally { setSaving(false) }
+  }
+
+  return (
+    <div className={`mine-solicitor ${has ? '' : 'is-missing'}`} id={`solicitor-${listing.id}`}>
+      {!editing ? (
+        <p>
+          {has
+            ? <><strong>Solicitor:</strong> {[listing.solicitor_name, listing.solicitor_firm].filter(Boolean).join(' · ')}</>
+            : <><strong>No solicitor yet.</strong> Add one before you accept an offer.</>}
+          {' '}<button className="linkish" type="button" onClick={start}>{has ? 'Change' : 'Add solicitor'}</button>
+        </p>
+      ) : (
+        <form onSubmit={save} noValidate>
+          <h3>Your solicitor or conveyancer</h3>
+          <SolicitorPicker value={value} onChange={v => { setValue(v); setErrors({}) }} state={listing.state} errors={errors} allowLater={false} idPrefix={`sol-${listing.id}`} />
+          <div className="mine-actions" style={{ marginTop: 12 }}>
+            <button className="btn btn-primary btn-sm" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save solicitor'}</button>
+            <button className="btn btn-ghost btn-sm" type="button" onClick={() => setEditing(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}
 
 // Buyers who registered interest, with their answers and a quick way to message each one.
 function InterestedBuyers({ listing }) {
@@ -84,8 +142,10 @@ export default function MyListings() {
   // Opened from the "a buyer is interested" alert.
   const [openInterest, setOpenInterest] = useState(() => new URLSearchParams(location.search).get('interest'))
   const notice = location.state?.listingSubmitted
-    ? 'Listing submitted. We have emailed your solicitor or conveyancer a review link. Your listing goes live as soon as they approve it.'
+    ? 'Your home is live. Share it to reach more buyers. If you haven’t added a solicitor yet, add one before you accept an offer.'
     : ''
+  // Opened from the "add your solicitor" reminder.
+  const solicitorFor = new URLSearchParams(location.search).get('solicitor')
 
   const load = useCallback(() => {
     api.listings.mine().then(setListings).catch(e => { setListings([]); setError(e.message) })
@@ -115,23 +175,23 @@ export default function MyListings() {
         </div>
       </section>
       <div className="container">
-        {notice && <p className="offer-status" role="status" style={{ marginTop: 24 }}><strong>Sent for review</strong><span>{notice}</span></p>}
+        {notice && <p className="offer-status" role="status" style={{ marginTop: 24 }}><strong>You&apos;re live</strong><span>{notice}</span></p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         {listings === null ? <p className="muted" style={{ padding: '32px 0' }}>Loading…</p> : listings.length ? (
           <div className="mine-list">
             {listings.map(l => {
               const [label, cls] = STATUS[l.status] || [l.status, 'is-muted']
               const video = videos.find(v => v.listing_id === l.id)
-              const reviewNote = l.solicitor_review_status === 'changes_requested'
               return (
                 <article key={l.id} className="mine-item">
                   <Link className="mine-media" to={`/listing/${l.id}`}><Cover listing={l} /></Link>
                   <div className="mine-body">
-                    <span className={`pill ${reviewNote ? 'is-turn' : cls}`}>{reviewNote ? 'Solicitor requested changes' : label}</span>
+                    <span className={`pill ${cls}`}>{label}</span>
                     {video && <span className="pill is-muted" style={{ marginLeft: 6 }}>{VIDEO[video.status] || video.status}</span>}
                     <h2><Link to={`/listing/${l.id}`}>{l.address}, {l.suburb} {l.state} {l.postcode}</Link></h2>
                     <p className="muted">{priceText(l)} · {l.views || 0} views · {Number(l.enquiries) || 0} messages · {Number(l.interested_count) || 0} interested</p>
                     <FeatureLine listing={l} />
+                    {l.status !== 'sold' && <SolicitorPanel key={`${l.id}-${l.solicitor_name || ''}-${solicitorFor === l.id}`} listing={l} onSaved={load} autoOpen={solicitorFor === l.id} />}
                     <div className="mine-actions" style={{ marginTop: 12 }}>
                       <Link className="btn btn-outline btn-sm" to={`/listing/${l.id}`}>View</Link>
                       <Link className="btn btn-outline btn-sm" to={`/listing/${l.id}/edit`}>Edit</Link>
@@ -142,9 +202,9 @@ export default function MyListings() {
                           onClick={() => setOpenInterest(o => (o === l.id ? null : l.id))}>Interested buyers ({Number(l.interested_count) || 0})</button>
                         <Link className="btn btn-outline btn-sm" to={`/inspections/${l.id}`}>Open homes</Link>
                       </>}
-                      {l.status === 'pending_review' && (
+                      {['pending_review', 'needs_changes', 'withdrawn'].includes(l.status) && (
                         <button className="btn btn-outline btn-sm" disabled={busy === l.id}
-                          onClick={() => run(l.id, () => api.listings.resendSolicitorReview(l.id), 'Review link sent to your solicitor again')}>Resend solicitor invite</button>
+                          onClick={() => run(l.id, () => api.listings.update(l.id, { status: 'active' }), 'Your home is live')}>Put on the market</button>
                       )}
                       {l.status === 'active' && (
                         <button className="btn btn-ghost btn-sm" disabled={busy === l.id}

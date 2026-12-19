@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { getSession } from '../auth'
+import AdminSolicitors from './AdminSolicitors'
 import './Admin.css'
 
-const TABS = ['Overview', 'Users', 'Listings']
+const TABS = ['Overview', 'Users', 'Listings', 'Solicitors']
 
 export default function Admin() {
   const session = getSession()
@@ -116,7 +117,7 @@ export default function Admin() {
               { label: 'Reviews', val: stats.total_reviews, icon: '⭐' },
               { label: 'Marketing Contacts', val: stats.total_contacts, icon: '📧' },
               { label: 'ID checks in review at Didit', val: stats.pending_verifications, icon: '🪪', alert: stats.pending_verifications > 0 },
-              { label: 'Solicitor Reviews', val: stats.pending_solicitor_reviews, icon: '⚖️', alert: stats.pending_solicitor_reviews > 0 },
+              { label: 'Live listings with no solicitor yet', val: stats.listings_without_solicitor, icon: '⚖️' },
               { label: 'Pending Offers', val: stats.pending_offers, icon: '⏳' },
             ].map(s => (
               <div key={s.label} className={`admin-stat ${s.alert ? 'admin-stat--alert' : ''}`}>
@@ -168,6 +169,8 @@ export default function Admin() {
           </div>
         )}
 
+        {tab === 'Solicitors' && <AdminSolicitors />}
+
         {/* LISTINGS */}
         {tab === 'Listings' && (
           <div className="admin-section">
@@ -182,8 +185,8 @@ export default function Admin() {
                     <div className="listing-location-cell">{l.suburb}, {l.state}</div>
                     <div className="listing-location-cell">
                       {l.solicitor_name
-                        ? `${l.solicitor_firm} · ${l.registration_state} ${l.registration_number} · ${l.solicitor_review_status === 'approved' ? `Reviewed by ${l.reviewer_name || l.solicitor_name}` : l.solicitor_review_status || 'Review not submitted'}`
-                        : 'No solicitor review request'}
+                        ? `Solicitor: ${[l.solicitor_name, l.solicitor_firm].filter(Boolean).join(' · ')}${l.solicitor_from_list ? ' (from our list)' : ''}`
+                        : 'No solicitor yet'}
                     </div>
                   </div>
                   <span className="listing-owner">{l.owner_name}</span>

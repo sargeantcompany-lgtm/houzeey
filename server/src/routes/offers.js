@@ -6,6 +6,7 @@ import { notify, notifyAndEmail } from '../notify.js'
 import { requireAuth } from '../middleware/auth.js'
 import { checkIds, isUuid } from '../middleware/ids.js'
 import PDFDocument from 'pdfkit'
+import { NEED_SOLICITOR_ERROR } from '../solicitors.js'
 
 const router = Router()
 checkIds(router, 'listingId', 'id')
@@ -20,6 +21,26 @@ async function alertOffer(recipientId, offer, title, body) {
     await notifyAndEmail(recipientId, { type: 'offer', title, body: body(home), link: '/offers', buttonText: 'View the offer' })
   } catch (err) {
     console.error('Offer alert failed:', err.message)
+  }
+}
+
+// At the first offer on a listing with no solicitor, reminds the owner they need one to accept.
+async function remindSolicitor(listingId, sellerId) {
+  try {
+    const r = await pool.query(`
+      SELECT (SELECT COUNT(*)::int FROM offers WHERE listing_id = $1) AS offers,
+        EXISTS (SELECT 1 FROM listing_solicitors WHERE listing_id = $1) AS has_solicitor
+    `, [listingId])
+    if (r.rows[0].offers !== 1 || r.rows[0].has_solicitor) return
+    await notifyAndEmail(sellerId, {
+      type: 'offer',
+      title: 'Add your solicitor so you can accept an offer',
+      body: "You've had your first offer. Before you can accept one, add your solicitor or conveyancer. You can choose one from Houzeey's list or add your own. It takes a minute.",
+      link: `/my-listings?solicitor=${listingId}`,
+      buttonText: 'Add my solicitor',
+    })
+  } catch (err) {
+    console.error('Solicitor reminder failed:', err.message)
   }
 }
 
@@ -154,7 +175,7 @@ router.post('/', requireAuth, async (req, res) => {
   try {
     await client.query('BEGIN')
 
-    // Only published listings can receive offers (not ones awaiting solicitor review, sold, etc.)
+    // Only live listings can receive offers (not withdrawn, sold, etc.)
     const listing = await client.query(
       "SELECT user_id FROM listings WHERE id = $1 AND status = 'active' AND type = 'sale'",
       [listing_id]
@@ -195,6 +216,7 @@ router.post('/', requireAuth, async (req, res) => {
     res.status(201).json(offer.rows[0])
     alertOffer(sellerId, offer.rows[0], 'You have a new offer',
       home => `${req.user.name} offered ${dollars(offer_price)} for ${home}. You can accept, decline or counter.`)
+    remindSolicitor(listing_id, sellerId)
   } catch (err) {
     await client.query('ROLLBACK')
     console.error(err)
@@ -300,6 +322,21 @@ router.post('/:id/accept', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'You cannot accept an offer you made' })
     }
 
+    // The owner needs a solicitor or conveyancer before any offer is accepted.
+    const sol = await client.query('SELECT 1 FROM listing_solicitors WHERE listing_id = $1', [offer.listing_id])
+    if (!sol.rowCount) {
+      await client.query('ROLLBACK')
+      if (actorRole === 'seller') return res.status(409).json({ ...NEED_SOLICITOR_ERROR, listing_id: offer.listing_id })
+      notifyAndEmail(offer.seller_id, {
+        type: 'offer',
+        title: 'A buyer is ready to accept. Add your solicitor',
+        body: 'A buyer tried to accept your counter-offer. Add your solicitor or conveyancer first, then they can accept it.',
+        link: `/my-listings?solicitor=${offer.listing_id}`,
+        buttonText: 'Add my solicitor',
+      })
+      return res.status(409).json({ error: "The owner needs to add their solicitor before this offer can be accepted. We've reminded them. Try again soon.", code: 'owner_needs_solicitor' })
+    }
+
     await client.query(
       "UPDATE offers SET status = 'accepted', updated_at = NOW() WHERE id = $1",
       [offer.id]
@@ -334,17 +371,16 @@ router.post('/:id/accept', requireAuth, async (req, res) => {
       `, [offer.id, m.title, m.description, `${dueDate.getFullYear()}-${String(dueDate.getMonth() + 1).padStart(2, '0')}-${String(dueDate.getDate()).padStart(2, '0')}`, m.order])
     }
 
-    // The home now shows as "Under offer", and the seller's solicitor from the
-    // listing review is pre-filled for the handover.
+    // The home now shows as "Under offer", and the owner's solicitor from the
+    // listing is pre-filled for the handover.
     await client.query(
       "UPDATE listings SET status = 'under_offer' WHERE id = $1 AND status = 'active'",
       [offer.listing_id]
     )
     await client.query(`
       INSERT INTO offer_solicitors (offer_id, side, name, firm, email, phone, licence)
-      SELECT $1, 'seller', solicitor_name, solicitor_firm, solicitor_email, solicitor_phone, registration_number
-      FROM solicitor_reviews WHERE listing_id = $2 AND status = 'approved'
-      ORDER BY created_at DESC LIMIT 1
+      SELECT $1, 'seller', name, firm, email, phone, licence
+      FROM listing_solicitors WHERE listing_id = $2
       ON CONFLICT (offer_id, side) DO NOTHING
     `, [offer.id, offer.listing_id])
 

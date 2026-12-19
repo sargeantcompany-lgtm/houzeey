@@ -73,3 +73,14 @@
   .admin-table-head span:nth-child(4), .admin-table-row > span:nth-child(4),
   .admin-table-head span:nth-child(3), .admin-table-row > span:nth-child(3) { display: none; }
 }
+
+/* Solicitor list */
+.admin-sol-head { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+.admin-sol-head p { margin: 0; max-width: 640px; }
+.admin-sol-form { display: grid; gap: 12px; max-width: 560px; padding: 20px; margin-bottom: 20px; background: #fff; border: 1px solid #e2e8eb; border-radius: 12px; }
+.admin-sol-form h3 { margin: 0; }
+.admin-sol-form label { display: grid; gap: 4px; font-size: 0.9rem; font-weight: 600; }
+.admin-sol-form input, .admin-sol-form textarea { padding: 8px 10px; border: 1px solid #cfd8dc; border-radius: 8px; font: inherit; font-weight: 400; }
+.admin-sol-form fieldset { display: flex; flex-wrap: wrap; gap: 12px; border: 1px solid #e2e8eb; border-radius: 8px; padding: 10px 12px; }
+.admin-sol-form legend { font-size: 0.9rem; font-weight: 600; padding: 0 4px; }
+.admin-sol-form .admin-sol-state { display: flex; gap: 6px; align-items: center; font-weight: 400; }

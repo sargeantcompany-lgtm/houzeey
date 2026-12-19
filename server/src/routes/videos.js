@@ -77,7 +77,6 @@ router.get('/feed', async (req, res) => {
     "l.type = 'sale'",
     "u.role IN ('buyer', 'seller')",
     'u.verified = TRUE',
-    "sr.status = 'approved'",
   ]
   const params = []
   let parameter = 1
@@ -370,7 +369,7 @@ router.get('/:videoId/playback', async (req, res) => {
         WHERE listing_id = l.id ORDER BY created_at DESC LIMIT 1
       ) sr ON TRUE
       WHERE v.id = $1 AND v.status = 'ready' AND l.status = 'active'
-        AND l.type = 'sale' AND u.verified = TRUE AND sr.status = 'approved'
+        AND l.type = 'sale' AND u.verified = TRUE
     `, [req.params.videoId])
 
     if (!result.rowCount) return res.status(404).json({ error: 'Video not found or not available.' })

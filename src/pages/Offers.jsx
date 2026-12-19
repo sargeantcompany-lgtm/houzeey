@@ -171,6 +171,7 @@ function OfferCard({ offer, tab, focus, onChanged }) {
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [needSolicitor, setNeedSolicitor] = useState(false)
 
   const status = offer.status === 'accepted' ? ['Agreed', 'is-ok']
     : offer.status === 'rejected' ? ['Declined', 'is-muted']
@@ -181,14 +182,14 @@ function OfferCard({ offer, tab, focus, onChanged }) {
     if (kind === 'accept' && !window.confirm(`Accept ${money(offer.offer_price)}? The other side will be told and the home will show as under offer.`)) return
     if (kind === 'reject' && !window.confirm('Decline this offer?')) return
     if (kind === 'withdraw' && !window.confirm('Withdraw your offer?')) return
-    setBusy(true); setError('')
+    setBusy(true); setError(''); setNeedSolicitor(false)
     try {
       if (kind === 'accept') await api.offers.accept(offer.id)
       if (kind === 'reject') await api.offers.reject(offer.id)
       if (kind === 'withdraw') await api.offers.withdraw(offer.id)
       toast(kind === 'accept' ? 'Offer accepted' : kind === 'reject' ? 'Offer declined' : 'Offer withdrawn')
       onChanged()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(e.message); setNeedSolicitor(e.code === 'need_solicitor') } finally { setBusy(false) }
   }
 
   async function sendCounter(e) {
@@ -244,7 +245,7 @@ function OfferCard({ offer, tab, focus, onChanged }) {
           )
         })}
       </ol>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <p className="form-error" role="alert">{error}{needSolicitor && <> <Link to={`/my-listings?solicitor=${offer.listing_id}`}>Add my solicitor</Link></>}</p>}
       {myTurn && (
         <>
           <div className="offer-actions">

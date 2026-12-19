@@ -174,7 +174,7 @@ function ReelCard({
         )}
 
         <div className="reel-copy">
-          <span className="reel-owner-label">Private sale · solicitor reviewed</span>
+          <span className="reel-owner-label">Private sale · ID-verified owner</span>
           <p className="reel-location">{[listing.suburb, listing.state, listing.postcode].filter(Boolean).join(' ')}</p>
           <p className="reel-price">{formatPrice(listing)}</p>
           <h2>{listing.title}</h2>

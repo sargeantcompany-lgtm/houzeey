@@ -20,6 +20,7 @@ import marketingRoutes from './routes/marketing.js'
 import notificationRoutes from './routes/notifications.js'
 import supportRoutes from './routes/support.js'
 import solicitorReviewRoutes from './routes/solicitorReviews.js'
+import solicitorRoutes from './routes/solicitors.js'
 import videoRoutes from './routes/videos.js'
 import socialRoutes from './routes/social.js'
 import { checkEmailConnection } from './email.js'
@@ -479,6 +480,7 @@ app.use('/api/marketing', marketingRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/support', supportRoutes)
 app.use('/api/solicitor-reviews', solicitorReviewRoutes)
+app.use('/api/solicitors', solicitorRoutes)
 app.use('/api/videos', videoRoutes)
 app.use('/api/social', socialRoutes)
 app.use('/api/feeds', feedRoutes)

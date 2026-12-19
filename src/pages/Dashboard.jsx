@@ -26,9 +26,8 @@ export default function Dashboard() {
   const [statusUpdating, setStatusUpdating] = useState(null)
   const [listingError, setListingError] = useState('')
   const [listingNotice, setListingNotice] = useState(justSubmitted
-    ? 'Listing submitted. We have emailed your solicitor or conveyancer a review link — your listing goes live as soon as they approve it.'
+    ? 'Your home is live. If you haven’t added a solicitor yet, add one from My listings before you accept an offer.'
     : '')
-  const [reviewResending, setReviewResending] = useState(null)
 
   const user = session || {}
 
@@ -92,20 +91,6 @@ export default function Dashboard() {
     }
   }
 
-  async function resendSolicitorReview(listingId) {
-    setListingError('')
-    setListingNotice('')
-    setReviewResending(listingId)
-    try {
-      await api.listings.resendSolicitorReview(listingId)
-      setListingNotice('Solicitor invitation sent. The listing will remain private until it is approved.')
-    } catch (error) {
-      setListingError(error.message || 'Could not resend the solicitor invitation.')
-    } finally {
-      setReviewResending(null)
-    }
-  }
-
   async function retryVideoUpload(listingId, file) {
     const contentType = getVideoMimeType(file)
     if (!contentType || file.size > MAX_VIDEO_UPLOAD_BYTES) {
@@ -159,7 +144,7 @@ export default function Dashboard() {
 
   const statusLabel = (s) => ({
     active: 'Active', under_offer: 'Under Offer',
-    pending_review: 'Awaiting solicitor review', needs_changes: 'Changes requested',
+    pending_review: 'Not live yet', needs_changes: 'Not live yet',
     sold: 'Sold', withdrawn: 'Withdrawn', pending: 'Pending',
     approved: 'Approved', rejected: 'Rejected',
     requested: 'Waiting for you', confirmed: 'Confirmed', declined: 'Declined',
@@ -306,14 +291,8 @@ export default function Dashboard() {
                         <div className="listing-row-actions">
                           <Link to={`/listing/${l.id}/edit`} className="btn-row-action btn-edit">Edit</Link>
                           <Link to={`/listing/${l.id}`} className="btn-row-action btn-view">View</Link>
-                          {l.status === 'pending_review' && (
-                            <button
-                              className="btn-row-action btn-review"
-                              disabled={reviewResending === l.id}
-                              onClick={() => resendSolicitorReview(l.id)}
-                            >
-                              {reviewResending === l.id ? 'Sending…' : 'Resend solicitor invite'}
-                            </button>
+                          {['pending_review', 'needs_changes', 'withdrawn'].includes(l.status) && (
+                            <Link to="/my-listings" className="btn-row-action btn-review">Put on the market</Link>
                           )}
                           {['active', 'under_offer'].includes(l.status) && (
                             <select

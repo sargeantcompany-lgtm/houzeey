@@ -6,7 +6,7 @@
 export const LEGAL_ENTITY = 'Houzeey'
 
 // Shown as "Last updated" on the Terms and Privacy Policy. Update it whenever they change.
-export const LEGAL_UPDATED = '18 December 2026'
+export const LEGAL_UPDATED = '19 December 2026'
 
 export const SUPPORT_EMAIL = 'hello@houzeey.com'
 // These two must exist as aliases of hello@houzeey.com in Google Admin, or mail to them bounces.

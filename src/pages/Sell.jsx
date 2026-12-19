@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { getVideoMimeType, MAX_VIDEO_UPLOAD_BYTES } from '../videoUpload'
 import { ListingCard, typeLabel } from '../craft/ui'
+import SolicitorPicker from '../components/SolicitorPicker'
+import { EMPTY_SOLICITOR, solicitorPayload, solicitorProblems } from '../solicitorForm'
 
 const STEPS = ['Address & details', 'Photos & video', 'Price', 'Your solicitor', 'Review']
 const STATES = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT']
@@ -16,7 +18,7 @@ const STEP_FIELDS = [
   ['address', 'suburb', 'state', 'postcode', 'propertyType', 'beds', 'baths', 'cars', 'size'],
   [],
   ['price', 'priceDisplay', 'priceMax', 'headline', 'description'],
-  ['solicitor_name', 'solicitor_firm', 'solicitor_email', 'solicitor_phone', 'solicitor_registration_number', 'solicitor_state'],
+  ['solicitor_name', 'solicitor_email', 'solicitor_directory_id', 'solicitor_choice'],
   ['confirm'],
 ]
 
@@ -32,9 +34,9 @@ export default function Sell() {
     address: '', suburb: '', state: 'NSW', postcode: '', propertyType: 'house',
     beds: '3', baths: '2', cars: '1', size: '', headline: '', description: '',
     price: '', priceMax: '', priceDisplay: 'exact', features: [], showAddress: false,
-    solicitor_name: '', solicitor_firm: '', solicitor_email: '', solicitor_phone: '',
-    solicitor_registration_number: '', solicitor_state: 'NSW', confirm: false,
+    confirm: false,
   })
+  const [solicitor, setSolicitor] = useState(EMPTY_SOLICITOR)
   const [submitting, setSubmitting] = useState(false)
   const [uploadMessage, setUploadMessage] = useState('')
   const [uploadProgress, setUploadProgress] = useState(0)
@@ -101,12 +103,7 @@ export default function Sell() {
       need('priceMax', form.priceDisplay !== 'range' || Number(form.priceMax) > Number(form.price), 'This must be higher than the bottom of your range.')
       need('description', form.description.trim().length >= 40, 'Describe your home in at least a couple of sentences (40 characters).')
     }
-    if (step === 3) {
-      need('solicitor_name', form.solicitor_name.trim(), "Enter your solicitor or conveyancer's name.")
-      need('solicitor_firm', form.solicitor_firm.trim(), 'Enter the name of their firm.')
-      need('solicitor_email', /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.solicitor_email.trim()), 'Enter their work email address.')
-      need('solicitor_registration_number', form.solicitor_registration_number.trim(), 'Enter their registration number.')
-    }
+    if (step === 3) Object.assign(found, solicitorProblems(solicitor))
     if (step === 4) need('confirm', form.confirm, 'Confirm that you own the property or are authorised to sell it.')
     return found
   }
@@ -156,7 +153,7 @@ export default function Sell() {
         fd.append('price_display', form.priceDisplay)
         if (form.priceDisplay === 'range') fd.append('price_max', form.priceMax)
         form.features.forEach(f => fd.append('features', f))
-        for (const key of ['solicitor_name', 'solicitor_firm', 'solicitor_email', 'solicitor_phone', 'solicitor_registration_number', 'solicitor_state']) fd.append(key, form[key])
+        for (const [key, val] of Object.entries(solicitorPayload(solicitor))) fd.append(key, val)
         photos.forEach(p => fd.append('images', p.file, p.file.name || 'photo.jpg'))
         setUploadMessage('Sending your listing…')
         const listing = await api.listings.create(fd)
@@ -180,7 +177,7 @@ export default function Sell() {
       setUploadMessage('')
       if (!listingCreated && showServerErrors(err.fields || {})) return
       setError(listingCreated
-        ? `Your listing was sent for solicitor review, but the video upload didn't finish (${err.message}). Choose "Retry video upload".`
+        ? `Your listing is live, but the video upload didn't finish (${err.message}). Choose "Retry video upload".`
         : err.message || 'Could not submit your listing. Please try again.')
     }
   }
@@ -195,7 +192,7 @@ export default function Sell() {
         <div className="container">
           <p className="eyebrow">List your property · Private sale</p>
           <h1>Sell your property yourself</h1>
-          <p className="muted">Free to list. Your solicitor or conveyancer reviews the details, then your home goes live.</p>
+          <p className="muted">Free to list. Your home goes live as soon as you publish it. Your ID is already verified.</p>
         </div>
       </section>
 
@@ -315,27 +312,20 @@ export default function Sell() {
             {step === 3 && (
               <fieldset className="step">
                 <legend>Your solicitor or conveyancer</legend>
-                <p className="muted">We email them a secure link to check your listing details. They also confirm they&apos;ve done your identity and anti-money-laundering (AML) checks and that the seller disclosure is prepared. Your listing goes live once they approve it.</p>
-                <div className="field-grid">
-                  <label className="field"><span>Full name</span><input name="solicitor_name" {...invalid('solicitor_name')} value={form.solicitor_name} onChange={set} />{problem('solicitor_name')}</label>
-                  <label className="field"><span>Firm</span><input name="solicitor_firm" {...invalid('solicitor_firm')} value={form.solicitor_firm} onChange={set} />{problem('solicitor_firm')}</label>
-                  <label className="field span-2"><span>Work email</span><input name="solicitor_email" {...invalid('solicitor_email')} type="email" value={form.solicitor_email} onChange={set} placeholder="name@lawfirm.com.au" />{problem('solicitor_email')}</label>
-                  <label className="field"><span>Phone (optional)</span><input name="solicitor_phone" {...invalid('solicitor_phone')} type="tel" value={form.solicitor_phone} onChange={set} />{problem('solicitor_phone')}</label>
-                  <label className="field"><span>Registration number</span><input name="solicitor_registration_number" {...invalid('solicitor_registration_number')} value={form.solicitor_registration_number} onChange={set} />{problem('solicitor_registration_number')}</label>
-                  <label className="field"><span>Registered in</span><select name="solicitor_state" {...invalid('solicitor_state')} value={form.solicitor_state} onChange={set}>{STATES.map(s => <option key={s}>{s}</option>)}</select>{problem('solicitor_state')}</label>
-                </div>
-                <p className="muted small-print">Houzeey records your solicitor&apos;s response but doesn&apos;t independently verify their registration.</p>
+                <p className="muted">You don&apos;t need one to list. You do need one before you accept an offer, because the agreed deal goes to your solicitor to prepare the contract.</p>
+                <SolicitorPicker value={solicitor} state={form.state} errors={fieldErrors}
+                  onChange={next => { setSolicitor(next); setFieldErrors({}) }} />
               </fieldset>
             )}
 
             {step === 4 && (
               <fieldset className="step">
-                <legend>Check and send for review</legend>
+                <legend>Check and publish</legend>
                 <div className="sell-preview"><ListingCard listing={preview} saved={false} onToggleSave={() => {}} /></div>
                 <p className="muted" style={{ marginTop: 16 }}>
                   <strong>{form.headline.trim() || autoTitle}</strong><br />
                   {priceLine} · {photos.length} photo{photos.length === 1 ? '' : 's'}{video ? ' · video tour' : ''}{form.features.length ? ` · ${form.features.length} features` : ''}<br />
-                  Solicitor: {form.solicitor_name} · {form.solicitor_firm}
+                  Solicitor: {solicitor.choice === 'now' ? [solicitor.name, solicitor.firm].filter(Boolean).join(' · ') : solicitor.choice === 'list' ? 'chosen from our list' : 'adding later'}
                 </p>
                 <label className="check-line"><input type="checkbox" name="confirm" checked={form.confirm} onChange={set} /> I own this property (or am authorised to sell it) and the details are accurate.</label>
                 {problem('confirm')}
@@ -349,7 +339,7 @@ export default function Sell() {
               <button type="submit" className="btn btn-primary" disabled={submitting}>
                 {submitting ? (uploadMessage === 'Uploading video…' ? `Uploading video… ${uploadProgress}%` : uploadMessage || 'Sending…')
                   : createdListingId ? 'Retry video upload'
-                    : step === STEPS.length - 1 ? 'Send for solicitor review' : 'Continue'}
+                    : step === STEPS.length - 1 ? 'Publish my listing' : 'Continue'}
               </button>
             </div>
           </form>

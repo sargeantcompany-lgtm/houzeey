@@ -12,11 +12,11 @@ import { maskAddress, publicUrl } from '../publicListing.js'
 const router = Router()
 checkIds(router, 'id', 'liveId')
 
-// Same visibility rule as public search: active sale listings from verified
-// private sellers whose solicitor review is approved (under offer still shows).
+// Same visibility rule as public search: active sale listings from ID-verified
+// private sellers (under offer still shows). A solicitor isn't needed to go live.
 const PUBLIC_LISTING = `
   l.status IN ('active', 'under_offer') AND l.type = 'sale'
-  AND u.role IN ('buyer', 'seller') AND u.verified = TRUE AND sr.status = 'approved'`
+  AND u.role IN ('buyer', 'seller') AND u.verified = TRUE`
 
 const REVIEW_JOIN = `
   LEFT JOIN LATERAL (

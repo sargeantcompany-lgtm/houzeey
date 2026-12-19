@@ -126,6 +126,8 @@ export type IdentityCheck = {
   notes?: string | null;
 };
 
+export type SolicitorFirm = { id: string; firm: string; contact_name: string; phone: string | null; email: string; states: string[]; suburbs: string };
+
 export const api = {
   auth: {
     login: (email: string, password: string) => post<{ token: string; user: User }>('/api/auth/login', { email, password }),
@@ -160,6 +162,7 @@ export const api = {
       post<{ videoId: string; uploadUrl: string; headers: Record<string, string> }>(
         `/api/videos/listings/${listingId}/upload-url`, { contentType, fileSize }),
     videoComplete: (videoId: string) => post(`/api/videos/${videoId}/complete`),
+    solicitorList: (state?: string) => get<SolicitorFirm[]>(`/api/solicitors${state ? `?state=${encodeURIComponent(state)}` : ''}`),
   },
   identity: {
     me: () => get<IdentityCheck | null>('/api/identity/me'),

@@ -15,8 +15,7 @@ import { colors, radius, serif } from '@/lib/theme';
 function listingStage(l: MyListing): { label: string; tone: 'wait' | 'live' | 'fix' | 'done' } {
   if (l.status === 'sold') return { label: 'Sold', tone: 'done' };
   if (l.status === 'withdrawn') return { label: 'Withdrawn', tone: 'done' };
-  if (l.status === 'needs_changes' || l.solicitor_review_status === 'rejected') return { label: 'Changes requested by your solicitor', tone: 'fix' };
-  if (l.status === 'pending_review' || l.solicitor_review_status === 'pending') return { label: 'Waiting for your solicitor to review', tone: 'wait' };
+  if (l.status === 'needs_changes' || l.status === 'pending_review') return { label: 'Not live yet · put it on the market on the website', tone: 'fix' };
   if (l.status === 'under_offer') return { label: 'Live · Under offer', tone: 'live' };
   return { label: 'Live', tone: 'live' };
 }
@@ -51,7 +50,7 @@ export default function SellScreen() {
   const header = (
     <View style={styles.header}>
       <Text style={styles.h1}>Sell your home</Text>
-      <Text style={styles.sub}>Free to list. No agent, no commission. Your solicitor checks the details before it goes live.</Text>
+      <Text style={styles.sub}>Free to list. No agent, no commission. Your home goes live as soon as you publish it.</Text>
     </View>
   );
 
@@ -139,7 +138,7 @@ function Steps() {
     ['Verify your identity', 'A quick ID check so buyers know you’re the real owner.'],
     ['Add photos and a video tour', 'Straight from your phone’s camera or photo library.'],
     ['Set your price', 'An exact price, a range, or “contact owner”.'],
-    ['Your solicitor reviews it', 'They confirm the details, then your home goes live.'],
+    ['Publish', 'Your home goes live. Add your solicitor now or later, before you accept an offer.'],
   ];
   return (
     <View style={styles.steps}>

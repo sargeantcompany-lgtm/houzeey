@@ -99,10 +99,15 @@ export const api = {
     mine: () => get('/api/listings/my'),
     create: (formData) => post('/api/listings', formData),
     update: (id, data) => put(`/api/listings/${id}`, data),
-    resendSolicitorReview: (id) => post(`/api/listings/${id}/solicitor-review/resend`, {}),
+    solicitor: (id) => get(`/api/listings/${id}/solicitor`),
+    setSolicitor: (id, data) => put(`/api/listings/${id}/solicitor`, data),
+    removeSolicitor: (id) => del(`/api/listings/${id}/solicitor`),
     delete: (id) => del(`/api/listings/${id}`),
   },
 
+  solicitors: {
+    list: (state) => get(`/api/solicitors${state ? `?state=${encodeURIComponent(state)}` : ''}`),
+  },
   videos: {
     feed: (params = {}) => {
       const qs = new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString()
@@ -233,6 +238,9 @@ export const api = {
     },
     updateListing: (id, data) => put(`/api/admin/listings/${id}`, data),
     deleteListing: (id) => del(`/api/admin/listings/${id}`),
+    solicitors: () => get('/api/admin/solicitors'),
+    addSolicitor: (data) => post('/api/admin/solicitors', data),
+    updateSolicitor: (id, data) => put(`/api/admin/solicitors/${id}`, data),
   },
 
   // Notifications

@@ -100,7 +100,7 @@ export default function EditListing() {
                 <label>
                   Listing status
                   <select name="status" value={form.status} onChange={handleChange}>
-                    {['pending_review', 'needs_changes'].includes(form.status) && <option value={form.status}>{form.status === 'pending_review' ? 'Awaiting solicitor review' : 'Changes requested'}</option>}
+                    {['pending_review', 'needs_changes'].includes(form.status) && <option value={form.status}>Not live yet</option>}
                     <option value="active">Active</option>
                     <option value="under_offer">Under Offer</option>
                     <option value="sold">Sold</option>
