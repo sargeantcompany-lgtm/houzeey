@@ -67,3 +67,6 @@
 @media (max-width: 600px) {
   .legal-card { padding: 24px 16px; }
 }
+
+.legal-draft { background: #fef3c7; color: #78350f; border: 2px dashed #f59e0b; border-radius: 8px; padding: 12px 14px; margin: 8px 0 16px; }
+.legal-draft p { margin: 6px 0 0; }

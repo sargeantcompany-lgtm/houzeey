@@ -1,7 +1,10 @@
 import { LEGAL_EMAIL, LEGAL_ENTITY, LEGAL_UPDATED } from '../siteConfig'
+import { getSession } from '../auth'
 import './Legal.css'
 
 export default function Terms() {
+  // Draft wording waiting for Adam's solicitor shows to admins only.
+  const isAdmin = !!getSession()?.is_admin
   return (
     <div className="legal-page">
       <div className="container">
@@ -38,7 +41,13 @@ export default function Terms() {
             <p>Houzeey provides tools for submitting, negotiating and accepting offers. However, an offer submitted through Houzeey is <em>not</em> legally binding until a formal contract is signed by both parties and witnessed appropriately. Houzeey's letter of offer tool is for indicative purposes only and does not constitute a binding contract of sale.</p>
 
             <h2>6. Solicitors and Conveyancers</h2>
-            <p>Each party chooses and engages their own solicitor or conveyancer. Houzeey may show a list of firms that owners can choose from. Firms on the list are independent of Houzeey, Houzeey does not check their registration or recommend any firm, and being on the list is not legal advice from Houzeey or a substitute for a buyer&apos;s own due diligence and legal advice.</p>
+            <p>Each party chooses and engages their own solicitor or conveyancer. Houzeey may show a list of firms that owners can choose from. Firms on the list are independent of Houzeey, Houzeey does not check their registration, and being on the list is not legal advice from Houzeey or a substitute for a buyer&apos;s own due diligence and legal advice.</p>
+            {isAdmin && (
+              <div className="legal-draft" role="note">
+                <strong>Draft: Adam&apos;s solicitor to check. Only admins see this until it&apos;s approved.</strong>
+                <p>The solicitors and conveyancers on Houzeey&apos;s list are suggestions only. You&apos;re free to use any solicitor or conveyancer you choose. Each firm on the list is independent of Houzeey and is responsible for its own advice and work. Houzeey isn&apos;t a law firm and doesn&apos;t give legal advice, and Houzeey isn&apos;t responsible for any firm&apos;s advice, work, fees or terms. Please check fees and terms with the firm directly. Houzeey doesn&apos;t send your details to a firm unless you ask it to.</p>
+              </div>
+            )}
 
             <h2>7. Payments</h2>
             <p>Houzeey does not hold deposit or settlement funds in connection with a property sale. Buyers and sellers must arrange payments and settlement through their own legal and financial representatives.</p>

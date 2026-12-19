@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { SOLICITOR_DISCLAIMER, SOLICITOR_DISCLAIMER_TITLE, REFERRAL_FEE_LINE, confirmFirmText } from '../solicitorForm'
 
 // "Add now", "Choose from our list" or (when allowed) "Add later".
 export default function SolicitorPicker({ value, onChange, state, errors = {}, allowLater = true, idPrefix = 'sol' }) {
   const [firms, setFirms] = useState(null)
   const [loadError, setLoadError] = useState('')
+  const [asking, setAsking] = useState(null) // the firm waiting for "Continue?"
   const set = patch => onChange({ ...value, ...patch })
 
   useEffect(() => {
@@ -18,7 +20,7 @@ export default function SolicitorPicker({ value, onChange, state, errors = {}, a
   const invalid = name => (errors[name] ? { 'aria-invalid': true, 'aria-describedby': `${idPrefix}-${name}-error` } : {})
   const choices = [
     ['now', 'Add now', 'Type in your own solicitor or conveyancer.'],
-    ['list', 'Choose from our list', 'Firms that work with Houzeey sellers.'],
+    ['list', 'Choose from our list', 'Suggestions only. You’re free to use anyone.'],
     ...(allowLater ? [['later', 'Add later', 'You can list now. You’ll need one before you accept an offer.']] : []),
   ]
 
@@ -44,6 +46,14 @@ export default function SolicitorPicker({ value, onChange, state, errors = {}, a
       )}
 
       {value.choice === 'list' && (
+        <div className="sol-disclaimer" role="note">
+          <strong>{SOLICITOR_DISCLAIMER_TITLE}</strong>
+          <p>{SOLICITOR_DISCLAIMER}</p>
+          {firms?.some(f => f.referral_fee) && <p>{REFERRAL_FEE_LINE}</p>}
+        </div>
+      )}
+
+      {value.choice === 'list' && (
         firms === null ? <p className="muted">Loading the list…</p>
           : loadError ? <p className="form-error" role="alert">{loadError}</p>
             : !firms.length ? <p className="muted sol-empty">Our list is empty for now. Choose &quot;Add now&quot; to type in your own{allowLater ? ', or add one later' : ''}.</p>
@@ -51,14 +61,27 @@ export default function SolicitorPicker({ value, onChange, state, errors = {}, a
                 <fieldset className="sol-firms" {...invalid('solicitor_directory_id')}>
                   <legend className="visually-hidden">Choose a firm</legend>
                   {firms.map(f => (
-                    <label key={f.id} className={`sol-firm ${value.directory_id === f.id ? 'is-on' : ''}`}>
-                      <input type="radio" name={`${idPrefix}-firm`} value={f.id} checked={value.directory_id === f.id} onChange={() => set({ directory_id: f.id })} />
-                      <span>
-                        <strong>{f.firm}</strong>
-                        <small>{f.contact_name}{f.phone ? ` · ${f.phone}` : ''} · {f.email}</small>
-                        <small className="muted">Serves {f.states.join(', ')}{f.suburbs ? ` · ${f.suburbs}` : ''}</small>
-                      </span>
-                    </label>
+                    <div key={f.id} className="sol-firm-wrap">
+                      <label className={`sol-firm ${value.directory_id === f.id && value.confirmed ? 'is-on' : ''}`}>
+                        <input type="radio" name={`${idPrefix}-firm`} value={f.id} checked={value.directory_id === f.id && value.confirmed}
+                          onChange={() => setAsking(f)} />
+                        <span>
+                          <strong>{f.firm}</strong>
+                          <small>{f.contact_name}{f.phone ? ` · ${f.phone}` : ''} · {f.email}</small>
+                          <small className="muted">Serves {f.states.join(', ')}{f.suburbs ? ` · ${f.suburbs}` : ''}</small>
+                        </span>
+                      </label>
+                      {f.website && <a className="sol-site" href={f.website} target="_blank" rel="noopener noreferrer">Visit {f.firm.replace(/\s*\(.*\)$/, '')}’s website ↗</a>}
+                      {asking?.id === f.id && (
+                        <div className="sol-confirm" role="alertdialog" aria-label="Confirm your choice">
+                          <p>{confirmFirmText(f.firm)}</p>
+                          <div className="sol-confirm-actions">
+                            <button type="button" className="btn btn-primary" onClick={() => { set({ directory_id: f.id, confirmed: true }); setAsking(null) }}>Continue</button>
+                            <button type="button" className="btn btn-ghost" onClick={() => setAsking(null)}>Cancel</button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   ))}
                   {problem('solicitor_directory_id')}
                 </fieldset>

@@ -18,7 +18,7 @@ const STEP_FIELDS = [
   ['address', 'suburb', 'state', 'postcode', 'propertyType', 'beds', 'baths', 'cars', 'size'],
   [],
   ['price', 'priceDisplay', 'priceMax', 'headline', 'description'],
-  ['solicitor_name', 'solicitor_email', 'solicitor_directory_id', 'solicitor_choice'],
+  ['solicitor_name', 'solicitor_email', 'solicitor_directory_id', 'solicitor_choice', 'solicitor_confirmed'],
   ['confirm'],
 ]
 

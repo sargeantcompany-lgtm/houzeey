@@ -232,7 +232,7 @@ export type IdentityCheck = {
   notes?: string | null;
 };
 
-export type SolicitorFirm = { id: string; firm: string; contact_name: string; phone: string | null; email: string; states: string[]; suburbs: string };
+export type SolicitorFirm = { id: string; firm: string; contact_name: string; phone: string | null; email: string; states: string[]; suburbs: string; website: string | null; referral_fee: boolean };
 
 export const api = {
   auth: {

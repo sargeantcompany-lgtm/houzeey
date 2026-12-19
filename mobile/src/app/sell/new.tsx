@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, ErrorText, Field } from '@/components/Form';
 import { Icon } from '@/components/Icon';
 import { api, type SolicitorFirm } from '@/lib/api';
+import { confirmAction } from '@/lib/confirm';
 import { money, typeLabel } from '@/lib/format';
 import { appendFile, MAX_PHOTOS, pickPhotos, pickVideo, recordVideo, takePhoto, uploadVideo, type Photo, type Video } from '@/lib/media';
 import { colors, radius, serif } from '@/lib/theme';
@@ -162,7 +163,7 @@ export default function NewListingScreen() {
         if (form.priceDisplay === 'range') fd.append('price_max', form.priceMax);
         form.features.forEach(f => fd.append('features', f));
         fd.append('solicitor_choice', form.solicitor_choice);
-        if (form.solicitor_choice === 'list') fd.append('solicitor_directory_id', form.solicitor_directory_id);
+        if (form.solicitor_choice === 'list') { fd.append('solicitor_directory_id', form.solicitor_directory_id); fd.append('solicitor_confirmed', 'true'); }
         if (form.solicitor_choice === 'now') {
           for (const key of ['solicitor_name', 'solicitor_firm', 'solicitor_email', 'solicitor_phone', 'solicitor_licence'] as const) {
             fd.append(key, form[key].trim());
@@ -323,15 +324,28 @@ export default function NewListingScreen() {
               </>
             )}
             {form.solicitor_choice === 'list' && (
+              <View style={styles.disclaimer} accessibilityRole="summary">
+                <Text style={styles.reviewTitle}>Recommended solicitors</Text>
+                <Text style={styles.hint}>These firms are suggestions only. You’re free to use any solicitor or conveyancer you choose. Houzeey isn’t a law firm and doesn’t give legal advice. Each firm is independent of Houzeey and is responsible for its own advice and work. Please check their fees and terms with them directly.</Text>
+                {firms?.some(f => f.referral_fee) && <Text style={styles.hint}>Houzeey may receive a referral fee from some firms on this list.</Text>}
+              </View>
+            )}
+            {form.solicitor_choice === 'list' && (
               firms === null ? <Text style={styles.hint}>Loading the list…</Text>
                 : !firms.length ? <Text style={styles.text}>Our list is empty for now. Choose “Add now” to type in your own, or add one later.</Text>
                   : firms.map(f => {
                     const on = form.solicitor_directory_id === f.id;
                     return (
-                      <Pressable key={f.id} onPress={() => set('solicitor_directory_id', f.id)} style={[styles.firm, on && styles.firmOn]} accessibilityState={{ selected: on }}>
+                      <Pressable key={f.id} style={[styles.firm, on && styles.firmOn]} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                        onPress={async () => {
+                          if (on) return;
+                          const ok = await confirmAction('Choose this firm?', `You’re choosing ${f.firm}. They’re an independent firm, not part of Houzeey. Continue?`, 'Continue', false);
+                          if (ok) set('solicitor_directory_id', f.id);
+                        }}>
                         <Text style={styles.reviewTitle}>{f.firm}</Text>
                         <Text style={styles.hint}>{f.contact_name}{f.phone ? ` · ${f.phone}` : ''}</Text>
                         <Text style={styles.hint}>Serves {f.states.join(', ')}{f.suburbs ? ` · ${f.suburbs}` : ''}</Text>
+                        {f.website && <Text style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(f.website!)}>Visit their website ↗</Text>}
                       </Pressable>
                     );
                   })
@@ -394,6 +408,8 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.brand, borderColor: colors.brand },
   firm: { borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.md, padding: 12, gap: 2 },
   firmOn: { borderColor: colors.brand, backgroundColor: colors.brandSoft },
+  disclaimer: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: 12, gap: 4, marginBottom: 4 },
+  link: { color: colors.brand, fontWeight: '600', marginTop: 4 },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.ink },
   counters: { flexDirection: 'row', gap: 10 },
   counter: { flex: 1, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: 10, alignItems: 'center', gap: 6 },

@@ -126,3 +126,4 @@
 .social-status { margin-left: 8px; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #e5e7eb; color: #374151; }
 .social-drafted, .social-done { background: #d1fae5; color: #065f46; }
 .social-failed { background: #fee2e2; color: #991b1b; }
+.admin-sol-form .admin-sol-check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }

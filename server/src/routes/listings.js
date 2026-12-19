@@ -157,6 +157,7 @@ router.get('/my', requireAuth, async (req, res) => {
         sr.status AS solicitor_review_status,
         ls.name AS solicitor_name, ls.firm AS solicitor_firm, ls.email AS solicitor_email,
         ls.phone AS solicitor_phone, ls.licence AS solicitor_licence, ls.directory_id AS solicitor_directory_id,
+        ls.confirmed_at AS solicitor_confirmed_at,
         (SELECT url FROM listing_images WHERE listing_id = l.id ORDER BY display_order LIMIT 1) AS primary_image,
         (SELECT COUNT(*) FROM messages m JOIN conversations c ON m.conversation_id = c.id WHERE c.listing_id = l.id) AS enquiries,
         (SELECT COUNT(*)::int FROM listing_interest WHERE listing_id = l.id AND withdrawn_at IS NULL) AS interested_count,

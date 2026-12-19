@@ -2,7 +2,7 @@ import { Router } from 'express'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
 import { checkIds } from '../middleware/ids.js'
-import { cleanDirectoryEntry } from '../solicitors.js'
+import { cleanDirectoryEntry, showable, CANT_SHOW_ERROR } from '../solicitors.js'
 
 const router = Router()
 checkIds(router, 'id')
@@ -185,7 +185,7 @@ router.delete('/listings/:id', requireAuth, requireAdmin, async (req, res) => {
 })
 
 // ---------- Solicitor list (owners choose from it when listing) ----------
-const DIRECTORY_FIELDS = 'id, firm, contact_name, phone, email, states, suburbs, hidden, created_at, updated_at'
+const DIRECTORY_FIELDS = 'id, firm, contact_name, phone, email, states, suburbs, website, admin_note, referral_fee, hidden, created_at, updated_at'
 
 // GET /api/admin/solicitors — every firm, hidden ones too
 router.get('/solicitors', requireAuth, requireAdmin, async (req, res) => {
@@ -201,15 +201,16 @@ router.get('/solicitors', requireAuth, requireAdmin, async (req, res) => {
   }
 })
 
-// POST /api/admin/solicitors
+// POST /api/admin/solicitors — starts hidden if it has no contact, email or state yet
 router.post('/solicitors', requireAuth, requireAdmin, async (req, res) => {
   const { value, error } = cleanDirectoryEntry(req.body)
   if (error) return res.status(400).json({ error })
   try {
     const result = await pool.query(`
-      INSERT INTO solicitor_directory (firm, contact_name, phone, email, states, suburbs)
-      VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${DIRECTORY_FIELDS}`,
-    [value.firm, value.contact_name, value.phone, value.email, value.states, value.suburbs])
+      INSERT INTO solicitor_directory (firm, contact_name, phone, email, states, suburbs, website, admin_note, referral_fee, hidden)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ${DIRECTORY_FIELDS}`,
+    [value.firm, value.contact_name, value.phone, value.email, value.states, value.suburbs, value.website, value.admin_note, value.referral_fee,
+      req.body.hidden === true || !showable(value)])
     res.status(201).json(result.rows[0])
   } catch (err) {
     console.error(err)
@@ -217,12 +218,18 @@ router.post('/solicitors', requireAuth, requireAdmin, async (req, res) => {
   }
 })
 
-// PUT /api/admin/solicitors/:id — edit the details, or { hidden: true|false } on its own
+// PUT /api/admin/solicitors/:id — edit the details, or { hidden: true|false } on its own.
+// A firm without a contact, email and state is always kept hidden.
 router.put('/solicitors/:id', requireAuth, requireAdmin, async (req, res) => {
   try {
     const keys = Object.keys(req.body || {})
     let result
     if (keys.length === 1 && keys[0] === 'hidden') {
+      if (req.body.hidden === false) {
+        const f = await pool.query('SELECT contact_name, email, states FROM solicitor_directory WHERE id = $1', [req.params.id])
+        if (!f.rowCount) return res.status(404).json({ error: 'Firm not found.' })
+        if (!showable(f.rows[0])) return res.status(400).json({ error: CANT_SHOW_ERROR })
+      }
       result = await pool.query(
         `UPDATE solicitor_directory SET hidden = $1, updated_at = NOW() WHERE id = $2 RETURNING ${DIRECTORY_FIELDS}`,
         [req.body.hidden === true, req.params.id])
@@ -231,10 +238,11 @@ router.put('/solicitors/:id', requireAuth, requireAdmin, async (req, res) => {
       if (error) return res.status(400).json({ error })
       result = await pool.query(`
         UPDATE solicitor_directory SET firm = $1, contact_name = $2, phone = $3, email = $4, states = $5, suburbs = $6,
-          hidden = COALESCE($7, hidden), updated_at = NOW()
-        WHERE id = $8 RETURNING ${DIRECTORY_FIELDS}`,
+          website = $7, admin_note = $8, referral_fee = $9, hidden = COALESCE($10, hidden), updated_at = NOW()
+        WHERE id = $11 RETURNING ${DIRECTORY_FIELDS}`,
       [value.firm, value.contact_name, value.phone, value.email, value.states, value.suburbs,
-        typeof req.body.hidden === 'boolean' ? req.body.hidden : null, req.params.id])
+        value.website, value.admin_note, value.referral_fee,
+        !showable(value) ? true : typeof req.body.hidden === 'boolean' ? req.body.hidden : null, req.params.id])
     }
     if (!result.rowCount) return res.status(404).json({ error: 'Firm not found.' })
     res.json(result.rows[0])

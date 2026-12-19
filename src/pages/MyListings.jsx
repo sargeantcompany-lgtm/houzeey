@@ -30,7 +30,7 @@ function SolicitorPanel({ listing, onSaved, autoOpen }) {
   function start() {
     setValue(has && !listing.solicitor_directory_id
       ? { ...EMPTY_SOLICITOR, choice: 'now', name: listing.solicitor_name || '', firm: listing.solicitor_firm || '', email: listing.solicitor_email || '', phone: listing.solicitor_phone || '', licence: listing.solicitor_licence || '' }
-      : { ...EMPTY_SOLICITOR, choice: listing.solicitor_directory_id ? 'list' : 'now', directory_id: listing.solicitor_directory_id || '' })
+      : { ...EMPTY_SOLICITOR, choice: listing.solicitor_directory_id ? 'list' : 'now', directory_id: listing.solicitor_directory_id || '', confirmed: Boolean(listing.solicitor_confirmed_at) })
     setErrors({}); setEditing(true)
   }
 

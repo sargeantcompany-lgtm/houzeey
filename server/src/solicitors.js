@@ -38,20 +38,30 @@ export function cleanDirectoryEntry(body) {
     .map(s => text(s).toUpperCase()).filter(Boolean)
   const value = {
     firm: text(body.firm),
-    contact_name: text(body.contact_name),
+    contact_name: text(body.contact_name) || null,
     phone: text(body.phone) || null,
-    email: cleanEmail(text(body.email)),
+    email: cleanEmail(text(body.email)) || null,
     states: [...new Set(states)],
     suburbs: text(body.suburbs),
+    website: text(body.website) || null,
+    admin_note: text(body.admin_note),
+    referral_fee: body.referral_fee === true,
   }
   if (!value.firm || value.firm.length > 255) return { error: 'Enter the firm name (under 255 characters).' }
-  if (!value.contact_name || value.contact_name.length > 255) return { error: 'Enter a contact name (under 255 characters).' }
-  if (!EMAIL.test(value.email) || value.email.length > 255) return { error: 'Enter a valid email for the firm.' }
+  // Contact, email and states can wait while the firm is hidden (see showable).
+  if (value.contact_name && value.contact_name.length > 255) return { error: 'Keep the contact name under 255 characters.' }
+  if (value.email && (!EMAIL.test(value.email) || value.email.length > 255)) return { error: 'Enter a valid email for the firm.' }
   if (value.phone && value.phone.length > 50) return { error: 'Keep the phone number under 50 characters.' }
-  if (!value.states.length || value.states.some(s => !STATES.includes(s))) return { error: 'Choose at least one state the firm serves.' }
+  if (value.states.some(s => !STATES.includes(s))) return { error: 'Choose states from the list.' }
   if (value.suburbs.length > 2000) return { error: 'Keep the suburbs list under 2,000 characters.' }
+  if (value.website && (!/^https?:\/\/[^\s]+\.[^\s]+$/i.test(value.website) || value.website.length > 500)) return { error: 'Enter the website as a full address, like https://www.firm.com.au.' }
+  if (value.admin_note.length > 2000) return { error: 'Keep the note under 2,000 characters.' }
   return { value }
 }
+
+// A firm can only be shown to owners once it has a contact, an email and at least one state.
+export const CANT_SHOW_ERROR = 'Add a contact name, email and at least one state before showing this firm to owners.'
+export const showable = f => Boolean(f.contact_name && f.email && f.states?.length)
 
 // Works out the solicitor an owner chose when listing or later.
 // choice: 'now' (typed in), 'list' (from Houzeey's list) or 'later' (none yet).
@@ -63,11 +73,16 @@ export async function solicitorFromChoice(body, db = pool) {
   if (choice === 'list') {
     const id = text(body.solicitor_directory_id)
     const found = /^[0-9a-f-]{36}$/i.test(id)
-      ? await db.query('SELECT id, firm, contact_name, phone, email FROM solicitor_directory WHERE id = $1 AND NOT hidden', [id])
+      ? await db.query(`SELECT id, firm, contact_name, phone, email FROM solicitor_directory
+          WHERE id = $1 AND NOT hidden AND contact_name IS NOT NULL AND email IS NOT NULL`, [id])
       : { rowCount: 0 }
     if (!found.rowCount) return { errors: [{ field: 'solicitor_directory_id', message: 'Choose a firm from the list.' }] }
+    // The owner must have confirmed they're choosing an independent firm, not part of Houzeey.
+    if (![true, 'true', '1'].includes(body.solicitor_confirmed)) {
+      return { errors: [{ field: 'solicitor_confirmed', message: 'Please confirm you\'re choosing this firm. They\'re an independent firm, not part of Houzeey.' }] }
+    }
     const f = found.rows[0]
-    return { solicitor: { directory_id: f.id, name: f.contact_name, firm: f.firm, email: f.email, phone: f.phone, licence: null } }
+    return { solicitor: { directory_id: f.id, name: f.contact_name, firm: f.firm, email: f.email, phone: f.phone, licence: null, confirmed_at: new Date() } }
   }
   if (choice !== 'now') return { errors: [{ field: 'solicitor_choice', message: 'Choose add now, choose from our list, or add later.' }] }
   const own = cleanOwnSolicitor(body)
@@ -77,9 +92,12 @@ export async function solicitorFromChoice(body, db = pool) {
 
 export async function saveListingSolicitor(db, listingId, s) {
   await db.query(`
-    INSERT INTO listing_solicitors (listing_id, directory_id, name, firm, email, phone, licence, updated_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+    INSERT INTO listing_solicitors (listing_id, directory_id, name, firm, email, phone, licence, confirmed_at, updated_at)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
     ON CONFLICT (listing_id) DO UPDATE SET directory_id = EXCLUDED.directory_id, name = EXCLUDED.name,
-      firm = EXCLUDED.firm, email = EXCLUDED.email, phone = EXCLUDED.phone, licence = EXCLUDED.licence, updated_at = NOW()
-  `, [listingId, s.directory_id, s.name, s.firm, s.email, s.phone, s.licence])
+      firm = EXCLUDED.firm, email = EXCLUDED.email, phone = EXCLUDED.phone, licence = EXCLUDED.licence,
+      confirmed_at = CASE WHEN listing_solicitors.directory_id = EXCLUDED.directory_id AND listing_solicitors.confirmed_at IS NOT NULL
+        THEN listing_solicitors.confirmed_at ELSE EXCLUDED.confirmed_at END,
+      updated_at = NOW()
+  `, [listingId, s.directory_id, s.name, s.firm, s.email, s.phone, s.licence, s.confirmed_at || null])
 }
