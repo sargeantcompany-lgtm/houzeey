@@ -163,8 +163,10 @@ export async function shareListing(l) {
   // The public page (readable by Google and link previews) when the API gives one.
   const link = l.public_url || `${window.location.origin}/listing/${l.id}`
   try {
-    if (navigator.share) await navigator.share({ title: fullAddress(l), text: priceText(l), url: link })
-    else { await navigator.clipboard.writeText(link); toast('Link copied') }
+    // The listing code lets Houzeey find posts about the home ("@houzeey HZ-4821").
+    const tag = l.code ? `@houzeey ${l.code}` : ''
+    if (navigator.share) await navigator.share({ title: fullAddress(l), text: [priceText(l), tag].filter(Boolean).join(' · '), url: link })
+    else { await navigator.clipboard.writeText(tag ? `${link} ${tag}` : link); toast('Link copied') }
   } catch { /* cancelled */ }
 }
 

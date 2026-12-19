@@ -34,8 +34,10 @@ router.post('/register', [
     const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase()
     const is_admin = Boolean(adminEmail && email.toLowerCase() === adminEmail)
     const result = await pool.query(
-      'INSERT INTO users (name, email, password_hash, role, is_admin) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, role, verified, is_admin, avatar_url, created_at',
-      [name, email, password_hash, role, is_admin]
+      `INSERT INTO users (name, email, password_hash, role, is_admin, email_matches, email_matches_at)
+       VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $6 THEN NOW() END)
+       RETURNING id, name, email, role, verified, is_admin, avatar_url, created_at, email_matches`,
+      [name, email, password_hash, role, is_admin, req.body.email_matches === true]
     )
 
     const user = result.rows[0]
@@ -90,7 +92,7 @@ router.post('/logout', requireAuth, async (req, res) => {
 router.get('/me', requireAuth, async (req, res) => {
   try {
     const result = await pool.query(
-      'SELECT id, name, email, role, verified, avatar_url, is_admin, phone, bio, trust_score, created_at, buyer_finance, buyer_settle, buyer_sell_first FROM users WHERE id = $1',
+      'SELECT id, name, email, role, verified, avatar_url, is_admin, phone, bio, trust_score, created_at, buyer_finance, buyer_settle, buyer_sell_first, email_matches FROM users WHERE id = $1',
       [req.user.id]
     )
     if (result.rows.length === 0) return res.status(404).json({ error: 'User not found' })

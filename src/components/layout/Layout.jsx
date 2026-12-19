@@ -115,6 +115,7 @@ export default function Layout() {
           <Link to="/offers">Offers &amp; negotiations{badge(offerBadge)}</Link>
           <Link to="/my-listings">My listings</Link>
           <Link to="/saved">Saved properties</Link>
+          <Link to="/alerts">Smart Match alerts</Link>
           {userId && <Link to="/messages">Messages</Link>}
           {userId && <Link to="/notifications">Notifications{badge(unread)}</Link>}
           <Link to="/guides">Selling guides</Link>
@@ -142,6 +143,7 @@ export default function Layout() {
             <Link to="/buy">Buy</Link>
             <Link to="/tours">Video tours</Link>
             <Link to="/saved">Saved</Link>
+            <Link to="/alerts">Smart Match alerts</Link>
             <Link to="/messages">Messages</Link>
           </div>
           <div>
@@ -150,6 +152,7 @@ export default function Layout() {
             <Link to="/my-listings">Manage listings</Link>
             <Link to="/offers">Offers &amp; negotiations</Link>
             <Link to="/guides">Selling guides</Link>
+            <Link to="/buyers-agents">For buyer&apos;s agents</Link>
           </div>
           <div>
             <h3>States</h3>

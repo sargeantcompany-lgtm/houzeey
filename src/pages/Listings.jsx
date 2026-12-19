@@ -79,6 +79,8 @@ export default function Listings() {
   const where = stateName || q
   const filtered = ['q', 'state', 'property_type', 'beds', 'min_price', 'max_price'].some(key => params.get(key))
   const title = where ? `Homes for sale in ${where}` : 'Properties for sale by owner'
+  // Smart Match: save these filters and hear when a matching home is listed.
+  const alertPath = `/alerts?new=1&${new URLSearchParams([...params.entries()].filter(([k]) => ['q', 'state', 'property_type', 'beds', 'min_price', 'max_price'].includes(k))).toString()}`
 
   return (
     <>
@@ -121,6 +123,7 @@ export default function Listings() {
             <div>
               <h1>{title}</h1>
               <p className="muted">{loading ? 'Finding homes…' : `${total.toLocaleString('en-AU')} ${total === 1 ? 'property' : 'properties'}${where ? '' : ' across Australia'}`}</p>
+              <p className="save-search"><Link to={alertPath}>🔔 Tell me when homes like this are listed</Link></p>
             </div>
             <label className="field field-inline sort"><span>Sort</span>
               <select value={sort} onChange={e => setSort(e.target.value)}>

@@ -48,7 +48,7 @@ router.get('/feed', optionalAuth, async (req, res) => {
     const result = await pool.query(`
       SELECT l.id, l.user_id, l.title, l.description, l.address, l.suburb, l.state, l.postcode,
         l.property_type, l.price, l.price_max, l.price_display, l.beds, l.baths, l.cars,
-        l.land_size, l.status, l.features, l.created_at, l.show_address,
+        l.land_size, l.status, l.features, l.created_at, l.show_address, l.code,
         u.name AS seller_name,
         v.mp4_key, v.thumb_key,
         COALESCE((SELECT array_agg(url ORDER BY display_order) FROM listing_images WHERE listing_id = l.id AND NOT is_private), '{}') AS images,

@@ -3,8 +3,8 @@ import { api } from './api.js'
 const TOKEN_KEY = 'houzeey_token'
 const SESSION_KEY = 'houzeey_session'
 
-export async function register({ name, email, password, role }) {
-  const { token, user } = await api.auth.register({ name, email, password, role })
+export async function register({ name, email, password, role, email_matches = false }) {
+  const { token, user } = await api.auth.register({ name, email, password, role, email_matches })
   localStorage.setItem(TOKEN_KEY, token)
   localStorage.setItem(SESSION_KEY, JSON.stringify(user))
   return user

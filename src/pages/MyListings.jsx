@@ -72,6 +72,73 @@ function SolicitorPanel({ listing, onSaved, autoOpen }) {
   )
 }
 
+const SHARE_STATUS = { pending: ['Waiting for Houzeey to check', 'is-wait'], approved: ['Confirmed', 'is-ok'], rejected: ['Not confirmed', 'is-turn'] }
+
+// Share to unlock: copy the share text, post it, then tell us where. Each confirmed post unlocks more reach.
+function SharePanel({ listing }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [link, setLink] = useState('')
+  const [sending, setSending] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    api.growth.shares(listing.id).then(d => live && setData(d)).catch(e => live && setError(e.message))
+    return () => { live = false }
+  }, [listing.id])
+
+  async function copy() {
+    try { await navigator.clipboard.writeText(data.share_text); toast('Share text copied. Paste it into your post.') } catch { toast('Select the text and copy it.') }
+  }
+
+  async function send(e) {
+    e.preventDefault()
+    setSending(true); setError('')
+    try { setData(await api.growth.addShare(listing.id, link.trim())); setLink(''); toast("Thanks. We'll check your post and let you know.") } catch (err) { setError(err.message) } finally { setSending(false) }
+  }
+
+  if (!data) return <div className="share-panel">{error ? <p className="form-error" role="alert">{error}</p> : <p className="muted">Loading…</p>}</div>
+  return (
+    <div className="share-panel">
+      <h3>Share to reach more buyers</h3>
+      <p className="muted">Post your listing on Facebook, Instagram or anywhere public. Use the share text so your post has your link and code <strong>{data.code}</strong>. Then paste the link to your post below. Each post we confirm unlocks more:</p>
+      <ol className="share-levels">
+        {data.levels.map(l => (
+          <li key={l.level} className={l.unlocked ? 'is-on' : ''}>
+            <span className="share-tick" aria-hidden="true">{l.unlocked ? '✓' : l.level}</span>
+            <span><strong>Share {l.level}:</strong> {l.label}{l.unlocked ? ' (unlocked)' : ''}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="share-text">
+        <p>{data.share_text}</p>
+        <button className="btn btn-outline btn-sm" type="button" onClick={copy}>Copy share text</button>
+      </div>
+      <form className="share-form" onSubmit={send} noValidate>
+        <label className="field"><span>I&apos;ve shared. Link to my post</span>
+          <input type="url" value={link} onChange={e => { setLink(e.target.value); setError('') }} placeholder="https://www.facebook.com/…" aria-invalid={Boolean(error)} aria-describedby={error ? `share-err-${listing.id}` : undefined} />
+        </label>
+        <button className="btn btn-primary btn-sm" type="submit" disabled={sending || !link.trim()}>{sending ? 'Sending…' : "I've shared"}</button>
+      </form>
+      {error && <p className="form-error" role="alert" id={`share-err-${listing.id}`}>{error}</p>}
+      {data.shares.length > 0 && (
+        <ul className="share-list">
+          {data.shares.map(s => {
+            const [label, cls] = SHARE_STATUS[s.status] || [s.status, 'is-muted']
+            return (
+              <li key={s.id}>
+                <span className={`pill ${cls}`}>{label}</span>
+                <a href={s.post_url} target="_blank" rel="noopener noreferrer nofollow">{s.post_url}</a>
+                {s.status === 'rejected' && s.reason && <small className="muted">{s.reason}</small>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 // Buyers who registered interest, with their answers and a quick way to message each one.
 function InterestedBuyers({ listing }) {
   const [buyers, setBuyers] = useState(null)
@@ -146,6 +213,8 @@ export default function MyListings() {
     : ''
   // Opened from the "add your solicitor" reminder.
   const solicitorFor = new URLSearchParams(location.search).get('solicitor')
+  // Opened from a share review alert.
+  const [openShare, setOpenShare] = useState(() => new URLSearchParams(location.search).get('share'))
 
   const load = useCallback(() => {
     api.listings.mine().then(setListings).catch(e => { setListings([]); setError(e.message) })
@@ -190,6 +259,7 @@ export default function MyListings() {
                     {video && <span className="pill is-muted" style={{ marginLeft: 6 }}>{VIDEO[video.status] || video.status}</span>}
                     <h2><Link to={`/listing/${l.id}`}>{l.address}, {l.suburb} {l.state} {l.postcode}</Link></h2>
                     <p className="muted">{priceText(l)} · {l.views || 0} views · {Number(l.enquiries) || 0} messages · {Number(l.interested_count) || 0} interested</p>
+                    {['active', 'under_offer'].includes(l.status) && <p className="mine-match"><strong>{l.matching_buyers || 0}</strong> buyer{l.matching_buyers === 1 ? '' : 's'} on Houzeey match{l.matching_buyers === 1 ? 'es' : ''} your home{l.code ? <span className="muted"> · Listing code {l.code}</span> : null}</p>}
                     <FeatureLine listing={l} />
                     {l.status !== 'sold' && <SolicitorPanel key={`${l.id}-${l.solicitor_name || ''}-${solicitorFor === l.id}`} listing={l} onSaved={load} autoOpen={solicitorFor === l.id} />}
                     <div className="mine-actions" style={{ marginTop: 12 }}>
@@ -201,6 +271,8 @@ export default function MyListings() {
                         <button className="btn btn-outline btn-sm" aria-expanded={openInterest === l.id}
                           onClick={() => setOpenInterest(o => (o === l.id ? null : l.id))}>Interested buyers ({Number(l.interested_count) || 0})</button>
                         <Link className="btn btn-outline btn-sm" to={`/inspections/${l.id}`}>Open homes</Link>
+                        <button className="btn btn-outline btn-sm" aria-expanded={openShare === l.id}
+                          onClick={() => setOpenShare(o => (o === l.id ? null : l.id))}>Share to unlock ({Math.min(Number(l.approved_shares) || 0, 3)}/3)</button>
                       </>}
                       {['pending_review', 'needs_changes', 'withdrawn'].includes(l.status) && (
                         <button className="btn btn-outline btn-sm" disabled={busy === l.id}
@@ -214,6 +286,7 @@ export default function MyListings() {
                         onClick={() => window.confirm('Delete this listing? This cannot be undone.') && run(l.id, () => api.listings.delete(l.id), 'Listing deleted')}>Delete</button>
                     </div>
                     {openInterest === l.id && <InterestedBuyers listing={l} />}
+                    {openShare === l.id && ['active', 'under_offer'].includes(l.status) && <SharePanel listing={l} />}
                   </div>
                 </article>
               )

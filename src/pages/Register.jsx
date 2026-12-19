@@ -10,7 +10,7 @@ const ROLES = [
 ]
 
 export default function Register() {
-  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', role: 'buyer' })
+  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', role: 'buyer', email_matches: false })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
@@ -19,7 +19,7 @@ export default function Register() {
 
   function handleChange(e) {
     setError('')
-    setForm(f => ({ ...f, [e.target.name]: e.target.value }))
+    setForm(f => ({ ...f, [e.target.name]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
   }
 
   async function handleSubmit(e) {
@@ -69,6 +69,10 @@ export default function Register() {
           <label>
             Confirm password
             <input type="password" name="confirm" value={form.confirm} onChange={handleChange} placeholder="••••••••" required />
+          </label>
+          <label className="auth-check">
+            <input type="checkbox" name="email_matches" checked={form.email_matches} onChange={handleChange} />
+            <span>Email me homes that match what I&apos;m looking for. You can unsubscribe at any time.</span>
           </label>
           <button type="submit" className="auth-submit" disabled={loading}>
             {loading ? 'Creating account…' : 'Create Account'}

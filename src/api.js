@@ -7,11 +7,12 @@ function getToken() {
 // `status` is the HTTP code (0 = no connection). `fields` maps a field name to its problem,
 // for forms that show errors beside each input.
 export class ApiError extends Error {
-  constructor(message, status, errors, code) {
+  constructor(message, status, errors, code, field) {
     super(message)
     this.status = status
     this.code = code
-    this.fields = Object.fromEntries((errors || []).map(e => [e.field, e.message]))
+    this.field = field || errors?.[0]?.field
+    this.fields = Object.fromEntries((errors || (field ? [{ field, message }] : [])).map(e => [e.field, e.message]))
   }
 }
 
@@ -40,7 +41,7 @@ async function request(path, options = {}) {
       localStorage.removeItem('houzeey_session')
       window.dispatchEvent(new Event('houzeey:signed-out'))
     }
-    throw new ApiError(data.error || `Something went wrong (${res.status}). Please try again.`, res.status, data.errors, data.code)
+    throw new ApiError(data.error || `Something went wrong (${res.status}). Please try again.`, res.status, data.errors, data.code, data.field)
   }
   return data
 }
@@ -105,6 +106,22 @@ export const api = {
     delete: (id) => del(`/api/listings/${id}`),
   },
 
+  growth: {
+    shares: (listingId) => get(`/api/growth/listings/${listingId}/shares`),
+    addShare: (listingId, post_url) => post(`/api/growth/listings/${listingId}/shares`, { post_url }),
+    adminShares: (status = 'pending') => get(`/api/growth/admin/shares?status=${status}`),
+    reviewShare: (id, data) => put(`/api/growth/admin/shares/${id}`, data),
+    agentSignup: (data) => post('/api/growth/buyer-agents', data),
+    adminAgents: (status = 'pending') => get(`/api/growth/admin/buyer-agents?status=${status}`),
+    reviewAgent: (id, status) => put(`/api/growth/admin/buyer-agents/${id}`, { status }),
+    unsubscribe: (token) => post('/api/growth/unsubscribe', { token }),
+    searches: () => get('/api/growth/searches'),
+    addSearch: (data) => post('/api/growth/searches', data),
+    deleteSearch: (id) => del(`/api/growth/searches/${id}`),
+    setEmailMatches: (on) => put('/api/growth/email-matches', { email_matches: on }),
+    adminAds: () => get('/api/growth/admin/ads'),
+    launchAd: (listingId, level, launched_on) => post(`/api/growth/admin/ads/${listingId}`, { level, launched_on }),
+  },
   solicitors: {
     list: (state) => get(`/api/solicitors${state ? `?state=${encodeURIComponent(state)}` : ''}`),
   },

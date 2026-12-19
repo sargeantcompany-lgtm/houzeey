@@ -30,6 +30,9 @@ const Privacy = lazy(() => import('./pages/Privacy'))
 const Admin = lazy(() => import('./pages/Admin'))
 const Marketing = lazy(() => import('./pages/Marketing'))
 const SolicitorReview = lazy(() => import('./pages/SolicitorReview'))
+const SavedSearches = lazy(() => import('./pages/SavedSearches'))
+const BuyerAgents = lazy(() => import('./pages/BuyerAgents'))
+const Unsubscribe = lazy(() => import('./pages/Unsubscribe'))
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 
@@ -52,6 +55,8 @@ export default function App() {
             <Route path="/support" element={<Support />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="/privacy" element={<Privacy />} />
+            <Route path="/buyers-agents" element={<BuyerAgents />} />
+            <Route path="/unsubscribe" element={<Unsubscribe />} />
 
             {/* Signed-in routes */}
             <Route path="/sell" element={signedIn(<Sell />)} />
@@ -68,6 +73,7 @@ export default function App() {
             <Route path="/profile" element={signedIn(<Profile />)} />
             <Route path="/my-listings" element={signedIn(<MyListings />)} />
             <Route path="/saved" element={signedIn(<SavedListings />)} />
+            <Route path="/alerts" element={signedIn(<SavedSearches />)} />
             <Route path="/notifications" element={signedIn(<Notifications />)} />
             <Route path="/admin" element={signedIn(<Admin />)} />
             <Route path="/marketing" element={signedIn(<Marketing />)} />

@@ -42,7 +42,7 @@ export async function checkEmailConnection() {
   }
 }
 
-export async function sendEmail({ to, replyTo, subject, html, text }) {
+export async function sendEmail({ to, replyTo, subject, html, text, headers }) {
   // Local development without SMTP: log the email (including any links) instead of failing.
   // Production still fails so nothing is silently skipped.
   if (!isEmailConfigured() && process.env.NODE_ENV !== 'production') {
@@ -59,6 +59,7 @@ export async function sendEmail({ to, replyTo, subject, html, text }) {
     subject,
     html,
     text,
+    ...(headers ? { headers } : {}),
   })
 }
 

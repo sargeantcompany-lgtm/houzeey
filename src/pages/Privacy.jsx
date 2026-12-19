@@ -21,6 +21,9 @@ export default function Privacy() {
               <li><strong>Identity verification:</strong> the result of your ID check (verified or not), the check's reference number and the date. Houzeey does not keep copies of your ID document or selfie.</li>
               <li><strong>Transaction data:</strong> offer amounts and property-sale communications</li>
               <li><strong>Communications:</strong> messages sent through the platform</li>
+              <li><strong>Saved searches and email choices:</strong> the suburbs, price and home size you save in Smart Match, and whether you asked us to email you matching homes</li>
+              <li><strong>Sharing:</strong> links to social media posts you send us so we can confirm your share</li>
+              <li><strong>Buyer&apos;s agents:</strong> if you join our buyer&apos;s agent network, your name, agency, licence number, email, phone and the areas you cover. We use these only to check your licence and email you listings, and you can unsubscribe at any time</li>
               <li><strong>Technical data:</strong> IP address, browser type, device information, session logs</li>
             </ul>
 
