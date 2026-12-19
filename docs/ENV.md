@@ -92,6 +92,19 @@ See Railway's official [Storage Buckets](https://docs.railway.com/storage-bucket
 - The API exposes private playback only for active listings that have passed the existing solicitor review, using signed `GET` URLs that expire after six hours.
 - The worker stores a useful error and marks the video `failed` if processing fails. Temporary files are removed after the job.
 
+## Social posts (Buffer)
+
+Optional. Without these, new listings still get a ready-made post in Admin → Social posts to copy and publish by hand. With them, each post is saved to Buffer as a **draft** on Houzeey's Facebook and Instagram channels, and nothing goes out until an admin approves it in Buffer. Set on the API service (`handsome-upliftment`) only. Never in code, git or chat.
+
+| Variable | Required | What it is |
+|---|---|---|
+| `BUFFER_API_KEY` | Yes | A key from publish.buffer.com/settings/api, with permission to create posts and upload media (`assets:write`). |
+| `BUFFER_ORGANIZATION_ID` | Yes | The Buffer organisation that holds Houzeey's Facebook and Instagram channels. |
+| `BUFFER_CHANNEL_IDS` | Yes | Comma-separated Buffer channel ids for Houzeey's Facebook page and Instagram account only. |
+| `SOCIAL_SWEEP_MINUTES` | Optional | How often to look for new listings and send drafts (default 10). |
+
+How it works: every 10 minutes the API makes a post for each listing that has gone live, and on Monday from 9am (Brisbane time) one weekly "new in nearby suburbs" post per state for listings unlocked by a second confirmed share. The listing's first photo is uploaded to Buffer and attached (Instagram needs a photo, so a listing without one only gets a Facebook draft). Posts never include the owner's name, contact details or street address.
+
 ## Houzeey Live (Cloudflare Stream)
 
 Set these on the API service (`handsome-upliftment`) only. Never put them in code, git or chat. Until both required values are set, Houzeey Live stays switched off and owners only see the Zoom/Meet link option.

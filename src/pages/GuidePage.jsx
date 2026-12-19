@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { getSession } from '../auth'
+import { api } from '../api'
 import { blocks, findGuide, publicView, textParts } from '../guidePages'
 import NotFound from './NotFound'
 import './GuidePage.css'
@@ -57,8 +58,13 @@ export default function GuidePage() {
   const { pathname } = useLocation()
   const found = findGuide(pathname)
   const isAdmin = !!getSession()?.is_admin
+  const [flags, setFlags] = useState({ agentNetwork: false })
+  const needsFlags = !!found?.faqs?.some(f => f.needs)
+  useEffect(() => {
+    if (needsFlags) api.growth.network().then(n => setFlags({ agentNetwork: n.agent_network === true })).catch(() => {})
+  }, [needsFlags])
   if (!found || (!found.approved && !isAdmin)) return <NotFound />
-  const guide = isAdmin ? found : publicView(found)
+  const guide = isAdmin ? found : publicView(found, flags)
 
   return (
     <article className="guide-page">
@@ -90,6 +96,7 @@ export default function GuidePage() {
         {guide.faqs && guide.faqs.map(f => (
           <section key={f.q} className={'guide-faq' + (f.hold ? ' guide-is-held' : '')}>
             <Held reason={f.hold} />
+            {isAdmin && f.needs && <p className="guide-held" role="note">Until 10 buyer&apos;s agents are approved, the public sees: &quot;{f.without}&quot;{flags.agentNetwork ? ' (10 reached: the full answer shows)' : ''}</p>}
             <h2>{f.q}</h2>
             <Blocks value={f.a} />
           </section>

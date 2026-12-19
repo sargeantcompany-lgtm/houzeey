@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
 
-const today = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 const when = v => (v ? new Date(v).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 
 function StatusSwitch({ value, onChange, options }) {
@@ -38,7 +34,7 @@ export function AdminShares() {
 
   return (
     <div className="admin-section">
-      <p className="muted admin-help">Open each post. Confirm it if it&apos;s public and shows the listing link or code. Share 1 emails buyer&apos;s agents in the suburb, share 2 widens the ad area, share 3 emails buyers who asked for matching homes.</p>
+      <p className="muted admin-help">Open each post. Confirm it if it&apos;s public and shows the listing link or code. Share 1 emails buyer&apos;s agents in the suburb, share 2 puts the home in the weekly new-in-nearby-suburbs post, share 3 emails buyers who asked for matching homes.</p>
       <StatusSwitch value={status} onChange={v => { setRows(null); setStatus(v) }} options={[['pending', 'To check'], ['approved', 'Confirmed'], ['rejected', 'Rejected']]} />
       {error && <div className="error-msg" role="alert" onClick={() => setError('')}>{error} ✕</div>}
       {rows === null ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">Nothing here.</p> : (
@@ -205,47 +201,64 @@ export function AdminAgents() {
   )
 }
 
-// Ready-made ads to launch by hand in Meta Ads Manager. Mark each one launched with the date.
-export function AdminAds() {
-  const [rows, setRows] = useState(null)
-  const [error, setError] = useState('')
-  const [dates, setDates] = useState({})
+// Posts for Houzeey's Facebook and Instagram pages: one for each new live listing, and a weekly
+// "new in nearby suburbs" post. With Buffer set up they're saved there as drafts to approve.
+export function AdminSocial() {
   const [show, setShow] = useState('todo')
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState('')
+  const [copied, setCopied] = useState('')
 
-  const load = () => api.growth.adminAds().then(setRows).catch(e => { setRows([]); setError(e.message) })
-  useEffect(() => { load() }, [])
+  const load = useCallback(() => { api.growth.adminSocial(show).then(setData).catch(e => { setData({ posts: [] }); setError(e.message) }) }, [show])
+  useEffect(() => { load() }, [load])
 
-  async function launch(a) {
-    setError('')
-    try { await api.growth.launchAd(a.listing_id, a.level, dates[a.listing_id] || today()); load() } catch (e) { setError(e.message) }
+  async function act(id, fn) {
+    setError(''); setBusy(id)
+    try { await fn() } catch (e) { setError(e.message) } finally { setBusy(''); load() }
   }
-  async function copy(t) { try { await navigator.clipboard.writeText(t) } catch { /* select by hand */ } }
+  async function copy(id, t) { try { await navigator.clipboard.writeText(t); setCopied(id) } catch { /* select by hand */ } }
 
-  const list = (rows || []).filter(a => (show === 'todo' ? !a.launched : a.launched))
+  const word = { queued: 'Waiting', drafted: 'Draft in Buffer', failed: 'Buffer failed', done: 'Posted by hand', skipped: 'Skipped' }
   return (
     <div className="admin-section">
-      <p className="muted admin-help">Each live listing gets an ad for its area. When an owner&apos;s second share is confirmed, the listing comes back here with a wider area. Create the ad in Meta Ads Manager, then mark it launched.</p>
-      <StatusSwitch value={show} onChange={setShow} options={[['todo', 'To launch'], ['done', 'Launched']]} />
+      <p className="muted admin-help">
+        No paid ads. Every listing that goes live gets a post here for Houzeey&apos;s Facebook and Instagram pages. Listings unlocked by a
+        second confirmed share go in a weekly &quot;new in nearby suburbs&quot; post on Monday morning, one per state.
+      </p>
+      {data && (
+        <p className={'social-buffer ' + (data.buffer ? 'is-on' : 'is-off')}>
+          {data.buffer
+            ? <>Buffer is connected ({data.channels} channel{data.channels === 1 ? '' : 's'}). New posts are saved there as drafts within about 10 minutes. Approve them in Buffer to publish.</>
+            : <>Buffer isn&apos;t connected yet. Copy each post and its photo to Facebook and Instagram, then mark it posted.</>}
+        </p>
+      )}
+      <StatusSwitch value={show} onChange={v => { setData(null); setShow(v) }} options={[['todo', 'To do'], ['drafted', 'In Buffer'], ['done', 'Posted'], ['skipped', 'Skipped']]} />
+      <button className="btn btn-outline social-sweep" disabled={busy === 'sweep'} onClick={() => act('sweep', () => api.growth.socialSweep())}>Check for new listings now</button>
       {error && <div className="error-msg" role="alert" onClick={() => setError('')}>{error} ✕</div>}
-      {rows === null ? <p className="muted">Loading…</p> : !list.length ? <p className="muted">Nothing here.</p> : (
+      {data === null ? <p className="muted">Loading…</p> : !data.posts.length ? <p className="muted">Nothing here.</p> : (
         <div className="ad-queue">
-          {list.map(a => (
-            <article key={`${a.listing_id}-${a.level}`} className="ad-card">
-              {a.photo ? <img src={a.photo} alt="" /> : <div className="ad-photo-missing">No photo</div>}
+          {data.posts.map(p => (
+            <article key={p.id} className="ad-card">
+              {p.image_url ? <img src={p.image_url} alt="" /> : <div className="ad-photo-missing">No photo (Instagram needs one)</div>}
               <div className="ad-body">
-                <p className="ad-code">{a.code}{a.level === 2 && <span className="ad-wider">Wider area</span>}</p>
-                <h3>{a.headline}</h3>
-                <p><strong>{a.price}</strong> · {a.suburb}</p>
-                <p className="muted">Suggested area: {a.suggested_area}</p>
-                <p className="ad-text">{a.ad_text} <button className="linkish" onClick={() => copy(a.ad_text)}>Copy text</button></p>
-                <p className="ad-link"><a href={a.link} target="_blank" rel="noopener noreferrer">{a.link}</a> <button className="linkish" onClick={() => copy(a.link)}>Copy link</button></p>
-                {a.launches.length > 0 && <p className="muted">Launched: {a.launches.map(l => `${l.level === 2 ? 'wider' : 'normal'} area on ${when(l.launched_on)}`).join(', ')}</p>}
-                {!a.launched && (
-                  <div className="admin-actions">
-                    <label className="ad-date">Launched on <input type="date" value={dates[a.listing_id] || today()} onChange={e => setDates(d => ({ ...d, [a.listing_id]: e.target.value }))} /></label>
-                    <button className="act-btn act-green" onClick={() => launch(a)}>Mark launched</button>
-                  </div>
-                )}
+                <p className="ad-code">
+                  {p.kind === 'weekly' ? `Weekly, ${p.state}, ${p.homes} home${p.homes === 1 ? '' : 's'}` : `Listing ${p.code || ''}`}
+                  <span className={'social-status social-' + p.status}>{word[p.status] || p.status}</span>
+                </p>
+                <pre className="social-text">{p.text}</pre>
+                {p.error && <p className="error-msg">{p.error}</p>}
+                <div className="admin-actions">
+                  <button className="act-btn" onClick={() => copy(p.id, p.text)}>{copied === p.id ? 'Copied' : 'Copy text'}</button>
+                  {p.image_url && <a className="act-btn" href={p.image_url} target="_blank" rel="noopener noreferrer">Open photo</a>}
+                  {data.buffer && ['queued', 'failed'].includes(p.status) && (
+                    <button className="act-btn act-green" disabled={busy === p.id} onClick={() => act(p.id, () => api.growth.sendSocial(p.id))}>{p.status === 'failed' ? 'Try Buffer again' : 'Send to Buffer now'}</button>
+                  )}
+                  {['queued', 'failed'].includes(p.status) && <button className="act-btn act-green" disabled={busy === p.id} onClick={() => act(p.id, () => api.growth.markSocial(p.id, 'done'))}>Mark posted</button>}
+                  {['queued', 'failed'].includes(p.status) && <button className="act-btn act-red" disabled={busy === p.id} onClick={() => act(p.id, () => api.growth.markSocial(p.id, 'skipped'))}>Skip</button>}
+                  {p.status === 'skipped' && <button className="act-btn" disabled={busy === p.id} onClick={() => act(p.id, () => api.growth.markSocial(p.id, 'queued'))}>Put back</button>}
+                </div>
+                <p className="muted">Made {when(p.created_at)}{p.sent_at ? ` · sent ${when(p.sent_at)}` : ''}</p>
               </div>
             </article>
           ))}

@@ -11,7 +11,7 @@ export const PROPERTY_TYPES = ['house', 'apartment', 'townhouse', 'unit', 'land'
 // What each confirmed share unlocks.
 export const UNLOCKS = {
   1: "Emailed to buyer's agents who cover your suburb",
-  2: 'Your ad reaches a wider area',
+  2: 'Featured in our weekly new-in-nearby-suburbs post',
   3: 'Emailed to buyers on Houzeey who want homes like yours',
 }
 

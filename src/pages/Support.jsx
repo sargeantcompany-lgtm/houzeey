@@ -74,7 +74,7 @@ export default function Support() {
 
             {success && (
               <div className="support-success">
-                ✓ Your ticket has been submitted. We'll respond via email within 24 hours.
+                ✓ Your ticket has been submitted. We'll reply by email within 1 business day.
               </div>
             )}
 

@@ -6,6 +6,8 @@ import { checkIds } from '../middleware/ids.js'
 import { cleanEmail } from '../accounts.js'
 import { notifyAndEmail } from '../notify.js'
 import { publicUrl } from '../publicListing.js'
+import { sendPost, socialSweep } from '../socialPosts.js'
+import { bufferConfigured, channelIds } from '../services/buffer.js'
 import {
   PROPERTY_TYPES, STATES, UNLOCKS, applyShareUnlocks, cleanAreas, cleanStates, homeLine, priceLine,
 } from '../growth.js'
@@ -171,6 +173,18 @@ router.post('/buyer-agents', async (req, res) => {
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Could not send your details. Please try again.' })
+  }
+})
+
+// GET /api/growth/network — public: whether the buyer's agent network has at least 10 approved agents
+// (the FAQ only says Houzeey is linked to buyer's agents once it has).
+router.get('/network', async (req, res) => {
+  try {
+    const r = await pool.query("SELECT COUNT(*)::int AS n FROM buyer_agents WHERE status = 'approved' AND unsubscribed_at IS NULL")
+    res.set('Cache-Control', 'public, max-age=600').json({ agent_network: r.rows[0].n >= 10 })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Could not check.' })
   }
 })
 
@@ -347,57 +361,56 @@ router.put('/email-matches', requireAuth, async (req, res) => {
   }
 })
 
-// ---------- 3d. Ad queue (admin launches ads in Meta by hand) ----------
+// ---------- Social posts for Houzeey's Facebook and Instagram pages (no paid ads) ----------
 
-// GET /api/growth/admin/ads — live listings with the ad still to launch at their current area
-router.get('/admin/ads', requireAuth, requireAdmin, async (req, res) => {
+const POST_STATUSES = ['queued', 'drafted', 'failed', 'done', 'skipped']
+
+// GET /api/growth/admin/social?status=queued — posts, newest first, and whether Buffer is set up
+router.get('/admin/social', requireAuth, requireAdmin, async (req, res) => {
+  const status = String(req.query.status || 'todo')
+  const where = status === 'todo' ? "p.status IN ('queued', 'failed')" : POST_STATUSES.includes(status) ? 'p.status = $1' : "p.status IN ('drafted', 'done', 'skipped')"
   try {
     const r = await pool.query(`
-      SELECT l.id, l.code, l.title, l.address, l.show_address, l.suburb, l.state, l.postcode, l.property_type,
-        l.beds, l.baths, l.price, l.price_max, l.price_display, l.created_at,
-        (SELECT url FROM listing_images WHERE listing_id = l.id AND NOT is_private ORDER BY display_order LIMIT 1) AS photo,
-        EXISTS (SELECT 1 FROM listing_unlocks x WHERE x.listing_id = l.id AND x.level = 2) AS wider,
-        (SELECT json_agg(json_build_object('level', a.level, 'launched_on', a.launched_on) ORDER BY a.level) FROM listing_ads a WHERE a.listing_id = l.id) AS launches
-      FROM listings l JOIN users u ON u.id = l.user_id
-      WHERE l.type = 'sale' AND l.status = 'active' AND u.role IN ('buyer', 'seller') AND u.verified = TRUE
-      ORDER BY l.created_at DESC
-      LIMIT 200`)
-    const items = r.rows.map(l => {
-      const level = l.wider ? 2 : 1
-      const launches = l.launches || []
-      return {
-        listing_id: l.id, code: l.code, photo: l.photo,
-        headline: `${homeLine(l)[0].toUpperCase()}${homeLine(l).slice(1)}, sold by the owner`,
-        price: priceLine(l), suburb: `${l.suburb} ${l.state} ${l.postcode}`, link: publicUrl(l),
-        ad_text: `Private sale, no agent: ${homeLine(l)}. ${priceLine(l)}. Watch the video tour on Houzeey. ${l.code}`,
-        level,
-        suggested_area: level === 2 ? `${l.suburb} ${l.state} + 40 km (wider area, unlocked by sharing)` : `${l.suburb} ${l.state} + 15 km`,
-        launches,
-        launched: launches.some(a => a.level === level),
-        created_at: l.created_at,
-      }
-    })
-    res.json(items)
+      SELECT p.id, p.kind, p.listing_id, p.week_of, p.state, p.text, p.image_url, p.link, p.status, p.error, p.attempts, p.sent_at, p.created_at,
+        l.code, (SELECT COUNT(*)::int FROM social_post_listings s WHERE s.post_id = p.id) AS homes
+      FROM social_posts p LEFT JOIN listings l ON l.id = p.listing_id
+      WHERE ${where} ORDER BY p.created_at DESC LIMIT 200`, where.includes('$1') ? [status] : [])
+    res.json({ buffer: bufferConfigured(), channels: channelIds().length, posts: r.rows })
   } catch (err) {
     console.error(err)
-    res.status(500).json({ error: 'Could not load the ad queue.' })
+    res.status(500).json({ error: 'Could not load the social posts.' })
   }
 })
 
-// POST /api/growth/admin/ads/:listingId { level, launched_on: 'YYYY-MM-DD' }
-router.post('/admin/ads/:listingId', requireAuth, requireAdmin, async (req, res) => {
-  const level = Number(req.body.level)
-  const day = String(req.body.launched_on || '')
-  if (![1, 2].includes(level)) return res.status(400).json({ error: 'Choose the normal or wider area.' })
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) return res.status(400).json({ error: 'Choose the date you launched the ad.' })
+// POST /api/growth/admin/social/sweep — make any missing posts now (and send them to Buffer if it's set up)
+router.post('/admin/social/sweep', requireAuth, requireAdmin, async (req, res) => {
+  await socialSweep()
+  res.json({ ok: true })
+})
+
+// POST /api/growth/admin/social/:id/send — save this post to Buffer as drafts (again, if it failed)
+router.post('/admin/social/:id/send', requireAuth, requireAdmin, async (req, res) => {
+  if (!bufferConfigured()) return res.status(409).json({ error: 'Buffer isn\'t set up yet. Copy the post and publish it by hand, then mark it posted.' })
   try {
-    await pool.query(`
-      INSERT INTO listing_ads (listing_id, level, launched_on, launched_by) VALUES ($1, $2, $3, $4)
-      ON CONFLICT (listing_id, level) DO UPDATE SET launched_on = EXCLUDED.launched_on, launched_by = EXCLUDED.launched_by`,
-    [req.params.listingId, level, day, req.user.id])
-    res.json({ launched: true })
+    const post = await sendPost(req.params.id)
+    if (!post) return res.status(409).json({ error: 'This post has already been sent or closed.' })
+    if (post.status === 'failed') return res.status(502).json({ error: post.error, post })
+    res.json(post)
   } catch (err) {
-    if (err.code === '23503') return res.status(404).json({ error: 'Listing not found.' })
+    console.error(err)
+    res.status(500).json({ error: 'Could not send the post.' })
+  }
+})
+
+// PUT /api/growth/admin/social/:id { status: 'done' | 'skipped' | 'queued' } — posted by hand, not posting, or try again
+router.put('/admin/social/:id', requireAuth, requireAdmin, async (req, res) => {
+  if (!['done', 'skipped', 'queued'].includes(req.body.status)) return res.status(400).json({ error: 'Choose posted, skip or try again.' })
+  try {
+    const r = await pool.query(`UPDATE social_posts SET status = $2::varchar, attempts = CASE WHEN $2::varchar = 'queued' THEN 0 ELSE attempts END, error = CASE WHEN $2::varchar = 'queued' THEN NULL ELSE error END,
+      sent_at = CASE WHEN $2::varchar = 'done' THEN NOW() ELSE sent_at END WHERE id = $1 RETURNING id, status`, [req.params.id, req.body.status])
+    if (!r.rowCount) return res.status(404).json({ error: 'Not found.' })
+    res.json(r.rows[0])
+  } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Could not save.' })
   }

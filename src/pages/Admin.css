@@ -116,3 +116,13 @@
 .add-agents .add-agents-check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
 .add-agents-actions { display: flex; gap: 8px; }
 .add-agents .success-msg ul { margin: 6px 0 0; padding-left: 1.2em; }
+
+/* Social posts */
+.social-buffer { margin: 0 16px 12px; padding: 10px 14px; border-radius: 10px; font-size: 0.92rem; max-width: 820px; }
+.social-buffer.is-on { background: #ecfdf5; color: #065f46; }
+.social-buffer.is-off { background: #fef3c7; color: #78350f; }
+.social-sweep { margin: 0 16px 12px; }
+.social-text { white-space: pre-wrap; font-family: inherit; font-size: 0.9rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin: 8px 0; }
+.social-status { margin-left: 8px; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #e5e7eb; color: #374151; }
+.social-drafted, .social-done { background: #d1fae5; color: #065f46; }
+.social-failed { background: #fee2e2; color: #991b1b; }

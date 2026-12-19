@@ -120,8 +120,11 @@ export const api = {
     addSearch: (data) => post('/api/growth/searches', data),
     deleteSearch: (id) => del(`/api/growth/searches/${id}`),
     setEmailMatches: (on) => put('/api/growth/email-matches', { email_matches: on }),
-    adminAds: () => get('/api/growth/admin/ads'),
-    launchAd: (listingId, level, launched_on) => post(`/api/growth/admin/ads/${listingId}`, { level, launched_on }),
+    network: () => get('/api/growth/network'),
+    adminSocial: (status = 'todo') => get(`/api/growth/admin/social?status=${status}`),
+    socialSweep: () => post('/api/growth/admin/social/sweep', {}),
+    sendSocial: id => post(`/api/growth/admin/social/${id}/send`, {}),
+    markSocial: (id, status) => put(`/api/growth/admin/social/${id}`, { status }),
   },
   solicitors: {
     list: (state) => get(`/api/solicitors${state ? `?state=${encodeURIComponent(state)}` : ''}`),

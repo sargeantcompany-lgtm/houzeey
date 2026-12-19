@@ -31,6 +31,7 @@ import seoRoutes from './routes/seo.js'
 import feedRoutes from './routes/feeds.js'
 import { checkIds } from './middleware/ids.js'
 import { runMigrations } from './migrations.js'
+import { startSocialPosts } from './socialPosts.js'
 import { createDownloadUrl } from './services/videoStorage.js'
 
 dotenv.config()
@@ -545,6 +546,7 @@ waitForDatabase()
     app.listen(PORT, () => {
       console.log(`Houzeey API running on port ${PORT}`)
       checkEmailConnection()
+      startSocialPosts()
     })
   })
   .catch(err => {

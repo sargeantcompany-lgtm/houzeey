@@ -131,6 +131,20 @@ function readIndex() {
   return indexHtml
 }
 
+// Facts the guide pages depend on, such as whether 10 buyer's agents have joined. Cached like listing details.
+async function guideFlags() {
+  let flags = cached('guide-flags')
+  if (!flags) {
+    try {
+      const r = await fetch(`${API}/api/growth/network`, { signal: AbortSignal.timeout(5000), headers: { 'User-Agent': 'houzeey-web' } })
+      const n = r.ok ? await r.json() : {}
+      flags = { agentNetwork: n.agent_network === true }
+    } catch { flags = { agentNetwork: false } }
+    remember('guide-flags', flags)
+  }
+  return flags
+}
+
 // The app's page, with a canonical link, and for a listing the title, description and preview image.
 async function appPage(req, res, pathname) {
   let html = readIndex()
@@ -139,13 +153,14 @@ async function appPage(req, res, pathname) {
   let canonical = `${SITE}${pathname === '/' ? '/' : pathname.replace(/\/$/, '')}`
   const guide = findGuide(pathname)
   if (guide && guide.approved) {
+    const flags = await guideFlags()
     html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(guide.title)} | Houzeey</title>`)
       .replace(/<meta name="description" content="[^"]*"\s*\/?>/, `<meta name="description" content="${esc(guide.description)}" />`)
-      .replace('<div id="root"></div>', `<div id="root">${guideHtml(guide)}</div>`)
+      .replace('<div id="root"></div>', `<div id="root">${guideHtml(guide, flags)}</div>`)
     head += `<meta property="og:type" content="article"><meta property="og:site_name" content="Houzeey">`
       + `<meta property="og:title" content="${esc(guide.title)}"><meta property="og:description" content="${esc(guide.description)}">`
       + `<meta property="og:url" content="${esc(canonical)}">`
-      + `<script type="application/ld+json">${JSON.stringify(guideJsonLd(guide, SITE)).replace(/</g, '\\u003c')}</script>`
+      + `<script type="application/ld+json">${JSON.stringify(guideJsonLd(guide, SITE, flags)).replace(/</g, '\\u003c')}</script>`
   } else if (guide) {
     head += '<meta name="robots" content="noindex, nofollow">'
   }

@@ -43,7 +43,7 @@ export default function Privacy() {
             <p>We do not sell your personal information. We may share it with:</p>
             <ul>
               <li><strong>Other users:</strong> Your name, listing data, and publicly visible profile information is shown to other users as necessary for transactions</li>
-              <li><strong>Service providers:</strong> Cloud hosting (Railway), email delivery (Google) and live video for Houzeey Live (Cloudflare, which carries the video between the owner and invited buyers while it is live and does not keep a recording) — subject to data processing agreements</li>
+              <li><strong>Service providers:</strong> Cloud hosting (Railway), email delivery (Google) and live video for Houzeey Live (Cloudflare, which carries the video between the owner and invited buyers while it is live and does not keep a recording), and social media scheduling (Buffer, which we use to post listings to Houzeey's Facebook and Instagram pages: it receives the listing photo, suburb, price and listing code, never the owner's name or contact details) — subject to data processing agreements</li>
               <li><strong>Law enforcement:</strong> Where required by law, court order or to prevent fraud/harm</li>
             </ul>
 

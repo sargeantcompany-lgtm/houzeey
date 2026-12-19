@@ -14,6 +14,9 @@
 // The FAQ and "How Houzeey works" steps are Adam's approved wording, word for word
 // (HOUZEEY-HOW-IT-WORKS-AND-QA.md, December 2026).
 //
+// CONDITIONAL ANSWERS: a question with `needs: 'agentNetwork'` shows `a` only when that is true
+// (at least 10 approved buyer's agents, from GET /api/growth/network); otherwise it shows `without`.
+//
 // Text: [words](/path) is a link, *words* is emphasis.
 // A block of text is a string (one paragraph) or a list of paragraphs and { ol: [...] } lists.
 
@@ -37,18 +40,17 @@ export const GUIDE_PAGES = [
       { name: 'Verify your ID', hold: ID_HOLD,
         text: 'Your ID is checked by Didit, our identity verification partner. Houzeey doesn\'t keep your ID documents. Every seller is verified, so buyers know they\'re dealing with the real owner.' },
       { name: 'List your home', text: 'The listing wizard walks you through it: photos, a video tour and your home\'s details. Add your solicitor\'s details now or later, or choose a solicitor who handles owner sales from our list. Then publish.' },
-      { name: 'Get seen locally', text: 'Houzeey advertises every home on social media in its local area. This happens for every listing, whether you share it or not.' },
+      { name: 'Get seen locally', text: 'Every home is posted on Houzeey\'s social media pages. This happens for every listing, whether you share it or not.' },
       { name: 'Share to unlock more buyers (optional)', text: 'Share your listing and tag @houzeey with your listing code. Each share unlocks more reach:',
         list: [
           'Share 1: your home is sent to buyer\'s agents.',
-          'Share 2: your ads go wider, into nearby suburbs.',
+          'Share 2: your home is featured in our weekly new-in-nearby-suburbs post.',
           'Share 3: your home is emailed to the Houzeey buyer database.',
         ] },
       { name: 'Buyers watch the video tour', text: 'Buyers look through your home on video first, any time, before anyone sets foot inside.' },
       { name: 'Buyers register their interest', text: 'A buyer who likes it taps "Register your interest", verifies their ID with Didit, and answers the standard questions: Is their finance approved? Are they ready to settle in 30, 60 or 90 days? Is their purchase subject to selling their own home? You can add your own questions too. You see a list of serious buyers, not tyre-kickers. Registering interest is not an offer and doesn\'t bind anyone.' },
       { name: 'Live open house or private inspection',
-        hold: 'Adam to decide: Houzeey Live doesn’t record, so "It can be replayed afterwards" is only true when the owner adds a replay link.',
-        text: 'You invite the interested buyers to a live open house: you walk through the home on camera at a set time, and buyers ask questions in the chat. It can be replayed afterwards. Buyers who want to see it in person request a private inspection time, and you choose whether to confirm it.' },
+        text: 'You invite the interested buyers to a live open house: you walk through the home on camera at a set time, and buyers ask questions in the chat. You can add a replay afterwards. Buyers who want to see it in person request a private inspection time, and you choose whether to confirm it.' },
       { name: 'Offers and negotiating', text: 'Buyers make offers in the app. You accept, reject or send a counter-offer, all in writing, with no agent in the middle. Messages with buyers stay in the app, so you never have to hand out your mobile number. Once you accept an offer, everything after that is handled by solicitors.' },
       { name: 'Accept, and your solicitor takes over', text: 'Everything after you accept an offer is handled by the solicitor or conveyancer you appoint: the contract, the seller disclosure statement, ID checks, anti-money-laundering (AML) checks and the safety of the deal, with the buyer\'s deposit held in a trust account. A deal checklist in the app tracks everything through to settlement.' },
     ],
@@ -95,9 +97,9 @@ export const GUIDE_PAGES = [
   {
     path: '/how-much-commission-will-i-save',
     kind: 'calculator',
-    approved: false,
+    approved: true, // Adam, 20 December 2026: every claim true today
     checkBy: 'Adam',
-    updated: '19 December 2026',
+    updated: '20 December 2026',
     title: 'How much commission will I save by selling my own home?',
     description: 'Estimate the agent commission you would save by selling privately: your sale price times the commission rate you were quoted.',
     answer: [
@@ -114,15 +116,15 @@ export const GUIDE_PAGES = [
   {
     path: '/how-to-price-your-home',
     kind: 'article',
-    approved: false,
+    approved: true, // Adam, 20 December 2026: every claim true today
     checkBy: 'Adam (wording from question 8 of his Q&A)',
-    updated: '19 December 2026',
+    updated: '20 December 2026',
     title: 'How do I work out the right price for my home?',
     description: 'How to work out your asking price without giving your details to anyone: a free online estimate, its confidence level, recent nearby sales, homes for sale now, and a price range.',
     answer: [
       'Here\'s how to work it out, without giving your details to anyone:',
       { ol: [
-        'Get an idea of your home\'s value with a free online estimate from websites like OnTheHouse. You don\'t need to give your name or number to see it. Check before you list, as some sites hide the estimate once a home is for sale.',
+        'Get an idea of your home\'s value with a free estimate site such as OnTheHouse. You don\'t need to give your name or number to see it. Check before you list, as some sites hide the estimate once a home is for sale.',
         'Check the estimate\'s confidence level. High confidence gives you a good starting range. Low confidence means there\'s less data near you, so lean more on the next steps.',
         'Look at homes like yours that sold nearby recently: same bedrooms, similar land and condition.',
         'Look at what\'s for sale now. That\'s your competition.',
@@ -149,8 +151,10 @@ export const GUIDE_PAGES = [
       'Houzeey lets Australian owners sell their own home. These are the questions homeowners ask first.',
     ],
     faqs: [
-      { q: 'Will buyers see my home?', a: 'Yes. Houzeey advertises every property on social media in its local area. Our Buyer Smart Match system matches your home with buyers in our database who are looking for a home like yours, and Houzeey is linked to buyer\'s agents around the country.' },
-      { q: 'Do I have to share it on social media?', a: 'No. You still get local ads. Sharing your listing and tagging @houzeey is optional, and each share unlocks more reach: share 1 sends it to buyer\'s agents, share 2 widens your ads into nearby suburbs, and share 3 emails it to the Houzeey buyer database.' },
+      { q: 'Will buyers see my home?', needs: 'agentNetwork',
+        a: 'Yes. Every home is posted on Houzeey\'s social media pages. Our Buyer Smart Match system matches your home with buyers in our database who are looking for a home like yours, and Houzeey is linked to buyer\'s agents around the country.',
+        without: 'Yes. Every home is posted on Houzeey\'s social media pages. Our Buyer Smart Match system matches your home with buyers in our database who are looking for a home like yours.' },
+      { q: 'Do I have to share it on social media?', a: 'No. Your home is still posted on Houzeey\'s social media pages. Sharing your listing and tagging @houzeey is optional, and each share unlocks more reach: share 1 sends it to buyer\'s agents, share 2 features it in our weekly new-in-nearby-suburbs post, and share 3 emails it to the Houzeey buyer database.' },
       { q: 'What does it cost?', a: 'Houzeey is free to use.' },
       { q: 'If it\'s free, how does Houzeey make money?', hold: LEGAL_HOLD + ' Also, Houzeey doesn’t have referral partners set up yet.',
         a: 'Houzeey runs on modern technology, which keeps our costs low, so we don\'t charge you to sell. Instead, we earn a referral fee from trusted partners: conveyancers, removalists, mortgage brokers and advertisers. We only ever recommend them, and using them is always your choice.' },
@@ -160,7 +164,7 @@ export const GUIDE_PAGES = [
       { q: 'Stuck on what price to ask?', a: [
         'Here\'s how to work it out, without giving your details to anyone:',
         { ol: [
-          'Get an idea of your home\'s value with a free online estimate from websites like OnTheHouse. You don\'t need to give your name or number to see it. Check before you list, as some sites hide the estimate once a home is for sale.',
+          'Get an idea of your home\'s value with a free estimate site such as OnTheHouse. You don\'t need to give your name or number to see it. Check before you list, as some sites hide the estimate once a home is for sale.',
           'Check the estimate\'s confidence level. High confidence gives you a good starting range. Low confidence means there\'s less data near you, so lean more on the next steps.',
           'Look at homes like yours that sold nearby recently: same bedrooms, similar land and condition.',
           'Look at what\'s for sale now. That\'s your competition.',
@@ -173,7 +177,7 @@ export const GUIDE_PAGES = [
         '*The contract:* your solicitor or conveyancer handles it, just like any sale. Many already prepare the contract and the seller disclosure statement, so selling with Houzeey adds little or nothing to their work.',
         '*Your safety:* once an offer is accepted, your solicitor or conveyancer takes over. The buyer\'s deposit is held in a trust account, IDs are checked, and anti-money-laundering (AML) checks are done.',
       ] },
-      { q: 'What if I get stuck?', a: 'Send a support ticket in the app and we\'ll reply by email within 24 hours. Your solicitor or conveyancer is there for the legal side.' },
+      { q: 'What if I get stuck?', a: 'Send a support ticket in the app and we\'ll reply by email within 1 business day. Your solicitor or conveyancer is there for the legal side.' },
       { q: 'How are IDs checked, and what do you keep?', hold: ID_HOLD,
         a: 'Every seller has their ID checked, and so does every buyer who registers interest, before any inspection or live open house. Anyone can watch a video tour without an ID check. We use Didit, a trusted identity verification partner, to do the checks. Houzeey doesn\'t hold any ID documents. We keep your verified name and contact details, and what you add in the app, such as your listing, buyer profile, messages and offers.' },
     ],
@@ -183,12 +187,13 @@ export const GUIDE_PAGES = [
 export const findGuide = path => GUIDE_PAGES.find(g => g.path === String(path || '').replace(/\/$/, ''))
 export const publishedGuides = () => GUIDE_PAGES.filter(g => g.approved)
 
-// The page without its held steps and questions: what the public and Google see.
-export function publicView(g) {
+// The page without its held steps and questions, with conditional answers resolved:
+// what the public and Google see. flags = { agentNetwork: true/false }.
+export function publicView(g, flags = {}) {
   return {
     ...g,
     steps: g.steps && g.steps.filter(s => !s.hold),
-    faqs: g.faqs && g.faqs.filter(f => !f.hold),
+    faqs: g.faqs && g.faqs.filter(f => !f.hold).map(f => (f.needs && !flags[f.needs] ? { ...f, a: f.without } : f)),
   }
 }
 
@@ -219,8 +224,8 @@ const richHtml = text => textParts(text).map(p => (p.href ? `<a href="${esc(p.hr
 const blocksHtml = b => blocks(b).map(x => (typeof x === 'string' ? `<p>${richHtml(x)}</p>` : '<ol>' + x.ol.map(t => `<li>${richHtml(t)}</li>`).join('') + '</ol>')).join('')
 
 // The public page as plain HTML, for crawlers. React replaces it when the app starts.
-export function guideHtml(page) {
-  const g = publicView(page)
+export function guideHtml(page, flags = {}) {
+  const g = publicView(page, flags)
   const parts = [`<main class="guide-ssr"><h1>${esc(g.title)}</h1>`, `<p><small>Last updated ${esc(g.updated)}</small></p>`]
   parts.push(blocksHtml(g.answer))
   if (g.steps) parts.push('<ol>' + g.steps.map(s => `<li><h2>${esc(s.name)}</h2><p>${richHtml(s.text)}</p>`
@@ -233,8 +238,8 @@ export function guideHtml(page) {
 }
 
 // Structured data: FAQPage for the FAQ, HowTo for the step-by-step guide, Article for the rest.
-export function guideJsonLd(page, site) {
-  const g = publicView(page)
+export function guideJsonLd(page, site, flags = {}) {
+  const g = publicView(page, flags)
   const url = `${site}${g.path}`
   if (g.kind === 'faq') {
     return { '@context': 'https://schema.org', '@type': 'FAQPage', url, mainEntity: g.faqs.map(f => ({

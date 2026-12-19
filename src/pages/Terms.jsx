@@ -62,7 +62,7 @@ export default function Terms() {
             <p>To the maximum extent permitted by law, Houzeey's liability for any claim is limited to the greater of AUD $100 or the fees paid by you to Houzeey in the 3 months preceding the claim. We are not liable for any property transaction that does not proceed or for losses arising from relying on platform content.</p>
 
             <h2>11. Intellectual Property</h2>
-            <p>All platform content, design and code is owned by {LEGAL_ENTITY}. Property photos and descriptions remain the property of the listing owner but you grant Houzeey a licence to display them on the platform.</p>
+            <p>All platform content, design and code is owned by {LEGAL_ENTITY}. Property photos and descriptions remain the property of the listing owner but you grant Houzeey a licence to display them on the platform and to post them, with your home's suburb, price and listing code, on Houzeey's own social media pages (such as Facebook and Instagram) while your home is listed. These posts never show your name, contact details or street address.</p>
 
             <h2>12. Governing Law</h2>
             <p>These Terms are governed by the laws of New South Wales, Australia. Any disputes will be subject to the exclusive jurisdiction of NSW courts.</p>
