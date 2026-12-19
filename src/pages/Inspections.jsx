@@ -155,15 +155,16 @@ function OwnerView({ listing, listingId, slots, setSlots, flash }) {
               <div key={lo.id} className="my-insp-card" style={{ display: 'block' }}>
                 <div className="request-head">
                   <div>
-                    <div className="insp-dt">{formatDt(lo.starts_at)}</div>
+                    <div className="insp-dt">{formatDt(lo.starts_at)}{lo.past ? " · finished" : ""}</div>
                     <div className="insp-address" style={{ wordBreak: 'break-all' }}>{lo.url}</div>
                     <div className="insp-address">{invitedNames.length ? `Invited: ${invitedNames.join(', ')}` : 'No one invited yet'}</div>
                   </div>
                   <div className="request-actions">
-                    <button className="btn-outline-sm" onClick={() => { setInvitingFor(invitingFor === lo.id ? null : lo.id); setMorePicked([]) }}>Invite buyers</button>
+                    {!lo.past && <button className="btn-outline-sm" onClick={() => { setInvitingFor(invitingFor === lo.id ? null : lo.id); setMorePicked([]) }}>Invite buyers</button>}
                     <button className="btn-danger-sm" disabled={!!busy} onClick={() => act(lo.id, async () => { await api.social.removeLive(listingId, lo.id); setLive(p => p.filter(x => x.id !== lo.id)) }, 'Live open home removed')}>Remove</button>
                   </div>
                 </div>
+                <ReplayLink lo={lo} listingId={listingId} busy={busy} act={act} onSaved={replay_url => setLive(p => p.map(x => (x.id === lo.id ? { ...x, replay_url, has_replay: Boolean(replay_url) } : x)))} />
                 {invitingFor === lo.id && (
                   <div style={{ marginTop: 12 }}>
                     <BuyerPicker buyers={buyers} invitedIds={lo.invited_ids} picked={morePicked} setPicked={setMorePicked} />
@@ -200,6 +201,23 @@ function OwnerView({ listing, listingId, slots, setSlots, flash }) {
       </form>
     </div>
   </>
+}
+
+// After a live open home: paste the recording link so invited and interested buyers can watch it later.
+function ReplayLink({ lo, listingId, busy, act, onSaved }) {
+  const [value, setValue] = useState(lo.replay_url || '')
+  const saved = lo.replay_url || ''
+  return (
+    <form className="replay-form" noValidate onSubmit={e => {
+      e.preventDefault()
+      act(`replay-${lo.id}`, async () => { const r = await api.social.setReplay(listingId, lo.id, value.trim()); onSaved(r.replay_url) }, value.trim() ? 'Replay link saved. Invited and interested buyers can watch it.' : 'Replay link removed.')
+    }}>
+      <label>Replay link {lo.past ? '' : '(add it after the live open home)'}
+        <input type="url" inputMode="url" placeholder="https://youtube.com/… or your Zoom recording link" value={value} onChange={e => setValue(e.target.value)} />
+      </label>
+      <button type="submit" className="btn-outline-sm" disabled={!!busy || value.trim() === saved}>{saved && !value.trim() ? 'Remove replay' : 'Save replay link'}</button>
+    </form>
+  )
 }
 
 function BuyerView({ listing, listingId, slots, mine, setMine, flash, onWatched }) {

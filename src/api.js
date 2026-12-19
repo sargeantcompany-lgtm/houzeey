@@ -166,6 +166,7 @@ export const api = {
     interested: (id) => get(`/api/social/listings/${id}/interested`),
     watched: (id) => post(`/api/social/listings/${id}/watched`, {}),
     addLive: (id, data) => post(`/api/social/listings/${id}/live`, data),
+    setReplay: (id, liveId, replay_url) => put(`/api/social/listings/${id}/live/${liveId}/replay`, { replay_url }),
     removeLive: (id, liveId) => del(`/api/social/listings/${id}/live/${liveId}`),
     inviteLive: (id, liveId, userIds) => post(`/api/social/listings/${id}/live/${liveId}/invite`, { user_ids: userIds }),
   },

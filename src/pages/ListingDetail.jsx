@@ -175,7 +175,8 @@ export default function ListingDetail() {
     const p = new URLSearchParams(params); p.set('offer', '1'); setParams(p)
   }
   const isSaved = saved.has(listing.id)
-  const liveHomes = listing.live_open_homes || []
+  const liveHomes = (listing.live_open_homes || []).filter(lo => !lo.past)
+  const replays = (listing.live_open_homes || []).filter(lo => lo.past && lo.has_replay)
 
   function registerInterest() {
     if (!isLoggedIn()) {
@@ -276,7 +277,7 @@ export default function ListingDetail() {
             </section>
           )}
 
-          {(liveHomes.length > 0 || isOwner) && (
+          {(liveHomes.length > 0 || replays.length > 0 || isOwner) && (
             <section className="panel" id="live">
               <h2>Live open home</h2>
               {liveHomes.length ? <>
@@ -295,7 +296,22 @@ export default function ListingDetail() {
                   : liveHomes.some(lo => lo.url)
                     ? "The owner walks through the home live on video, and you can ask questions in the chat as they go. The link opens in the video app the owner chose."
                     : "The owner invites serious buyers to walk through the home live on video. Register your interest so the owner can invite you."}</p>
-              </> : <p className="muted">Invite serious buyers to a live walk-through on Zoom, Google Meet, YouTube, Facebook or Instagram. <Link to={`/inspections/${listing.id}#live`}>Add a live open home</Link></p>}
+              </> : !replays.length && <p className="muted">Invite serious buyers to a live walk-through on Zoom, Google Meet, YouTube, Facebook or Instagram. <Link to={`/inspections/${listing.id}#live`}>Add a live open home</Link></p>}
+              {replays.length > 0 && (
+                <div className="live-replays">
+                  <h3>Replays</h3>
+                  <ul className="live-list">
+                    {replays.map(lo => (
+                      <li key={lo.id}>
+                        <span>{liveWhen(lo.starts_at)}</span>
+                        {lo.replay_url
+                          ? <a className="btn btn-sm btn-outline" href={lo.replay_url} target="_blank" rel="noopener noreferrer">Watch the replay</a>
+                          : <span className="muted">Register your interest to watch</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </section>
           )}
 

@@ -312,12 +312,14 @@ router.post('/listings/:id/watched', requireAuth, async (req, res) => {
 
 // Only well-known video-call and live-stream sites, so a listing can't send buyers to a lookalike page.
 const LIVE_HOSTS = ['zoom.us', 'meet.google.com', 'teams.microsoft.com', 'teams.live.com', 'youtube.com', 'youtu.be', 'facebook.com', 'fb.watch', 'instagram.com', 'tiktok.com']
-export function cleanLiveUrl(value) {
+// Replays can also be shared from Google Drive (where Meet saves recordings) or Vimeo.
+const REPLAY_HOSTS = [...LIVE_HOSTS, 'drive.google.com', 'vimeo.com']
+export function cleanLiveUrl(value, hosts = LIVE_HOSTS) {
   let url
   try { url = new URL(String(value || '').trim()) } catch { return null }
   if (url.protocol !== 'https:' || url.username || url.password) return null
   const host = url.hostname.toLowerCase()
-  if (!LIVE_HOSTS.some(h => host === h || host.endsWith(`.${h}`))) return null
+  if (!hosts.some(h => host === h || host.endsWith(`.${h}`))) return null
   return url.toString().slice(0, 1000)
 }
 
@@ -336,16 +338,25 @@ export async function liveOpenHomes(listingId, userId, isOwner) {
   // Joining needs a verified ID, so an old invitation alone doesn't show the link.
   const verified = !!userId && (await buyerStatus(userId)).verified
   const result = await pool.query(`
-    SELECT lo.id, lo.starts_at, lo.url,
+    SELECT lo.id, lo.starts_at, lo.url, lo.replay_url,
+      lo.starts_at <= NOW() - INTERVAL '2 hours' AS past,
       EXISTS (SELECT 1 FROM live_open_home_invites WHERE live_id = lo.id AND user_id = $2) AS invited,
       COALESCE((SELECT array_agg(user_id) FROM live_open_home_invites WHERE live_id = lo.id), '{}') AS invited_ids
     FROM live_open_homes lo
-    WHERE lo.listing_id = $1 AND lo.starts_at > NOW() - INTERVAL '2 hours'
+    WHERE lo.listing_id = $1 AND (
+      lo.starts_at > NOW() - INTERVAL '2 hours'
+      OR (lo.starts_at > NOW() - INTERVAL '90 days' AND (lo.replay_url IS NOT NULL OR $3::boolean))
+    )
     ORDER BY lo.starts_at ASC
-  `, [listingId, userId || null])
+  `, [listingId, userId || null, Boolean(isOwner)])
+  // A replay goes to verified buyers who were invited or registered interest, so buyers who missed it can catch up.
+  const interested = !!userId && !isOwner && verified && (await pool.query(
+    'SELECT 1 FROM listing_interest WHERE listing_id = $1 AND user_id = $2 AND withdrawn_at IS NULL', [listingId, userId])).rowCount > 0
   return result.rows.map(({ invited_ids: ids, ...r }) => ({
     ...r,
-    url: isOwner || (r.invited && verified) ? r.url : null,
+    url: r.past ? null : isOwner || (r.invited && verified) ? r.url : null,
+    replay_url: isOwner || (verified && (r.invited || interested)) ? r.replay_url : null,
+    has_replay: Boolean(r.replay_url),
     ...(isOwner ? { invited_ids: ids } : {}),
   }))
 }
@@ -422,6 +433,28 @@ router.post('/listings/:id/live/:liveId/invite', requireAuth, async (req, res) =
   } catch (error) {
     console.error(error)
     if (!res.headersSent) res.status(500).json({ error: 'Could not send the invitations.' })
+  }
+})
+
+// PUT /api/social/listings/:id/live/:liveId/replay { replay_url } — owner adds (or clears, with '') the replay link
+router.put('/listings/:id/live/:liveId/replay', requireAuth, async (req, res) => {
+  const raw = String(req.body?.replay_url ?? '').trim()
+  const replay = raw ? cleanLiveUrl(raw, REPLAY_HOSTS) : null
+  if (raw && !replay) {
+    return res.status(400).json({ error: 'Paste the full https link to the recording from Zoom, YouTube, Google Drive, Vimeo, Facebook, Instagram or TikTok.' })
+  }
+  try {
+    const result = await pool.query(`
+      UPDATE live_open_homes lo SET replay_url = $1
+      FROM listings l
+      WHERE lo.id = $2 AND lo.listing_id = $3 AND l.id = lo.listing_id AND l.user_id = $4
+      RETURNING lo.id, lo.replay_url
+    `, [replay, req.params.liveId, req.params.id, req.user.id])
+    if (!result.rowCount) return res.status(404).json({ error: 'Live open home not found' })
+    res.json(result.rows[0])
+  } catch (error) {
+    console.error(error)
+    res.status(500).json({ error: 'Could not save the replay link.' })
   }
 })
 

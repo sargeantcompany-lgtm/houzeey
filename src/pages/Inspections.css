@@ -67,3 +67,8 @@
 .request-submit { padding: 12px 22px; font-size: 1rem; }
 .empty-text.small { font-size: 0.82rem; margin-top: 8px; }
 .request-form .watch-first { padding: 0; background: none; }
+
+/* Replay link after a live open home */
+.replay-form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-top: 12px; }
+.replay-form label { display: grid; gap: 4px; flex: 1; min-width: 220px; font-size: 0.85rem; font-weight: 600; }
+.replay-form input { padding: 8px 10px; border: 1px solid #cfd8dc; border-radius: 8px; font: inherit; font-weight: 400; }
