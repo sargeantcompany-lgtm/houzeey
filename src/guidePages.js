@@ -151,9 +151,8 @@ export const GUIDE_PAGES = [
       'Houzeey lets Australian owners sell their own home. These are the questions homeowners ask first.',
     ],
     faqs: [
-      { q: 'Will buyers see my home?', needs: 'agentNetwork',
-        a: 'Yes. Every home is posted on Houzeey\'s social media pages. Our Buyer Smart Match system matches your home with buyers in our database who are looking for a home like yours, and Houzeey is linked to buyer\'s agents around the country.',
-        without: 'Yes. Every home is posted on Houzeey\'s social media pages. Our Buyer Smart Match system matches your home with buyers in our database who are looking for a home like yours.' },
+      { q: 'Will buyers see my home?',
+        a: 'Yes. Every home is posted on Houzeey\'s social media pages. Our Buyer Smart Match system matches your home with buyers in our database who are looking for a home like yours, and Houzeey is linked to buyer\'s agents around the country.' },
       { q: 'Do I have to share it on social media?', a: 'No. Your home is still posted on Houzeey\'s social media pages. Sharing your listing and tagging @houzeey is optional, and each share unlocks more reach: share 1 sends it to buyer\'s agents, share 2 features it in our weekly new-in-nearby-suburbs post, and share 3 emails it to the Houzeey buyer database.' },
       { q: 'What does it cost?', a: 'Houzeey is free to use.' },
       { q: 'If it\'s free, how does Houzeey make money?', hold: LEGAL_HOLD + ' Also, Houzeey doesn’t have referral partners set up yet.',
