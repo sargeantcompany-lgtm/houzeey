@@ -122,7 +122,7 @@ export const GUIDE_PAGES = [
     answer: [
       'Here\'s how to work it out, without giving your details to anyone:',
       { ol: [
-        'Get an idea of your home\'s value with a free online estimate from OnTheHouse. You don\'t need to give your name or number to see it. Check before you list, as some sites hide the estimate once a home is for sale.',
+        'Get an idea of your home\'s value with a free online estimate from websites like OnTheHouse. You don\'t need to give your name or number to see it. Check before you list, as some sites hide the estimate once a home is for sale.',
         'Check the estimate\'s confidence level. High confidence gives you a good starting range. Low confidence means there\'s less data near you, so lean more on the next steps.',
         'Look at homes like yours that sold nearby recently: same bedrooms, similar land and condition.',
         'Look at what\'s for sale now. That\'s your competition.',
@@ -160,7 +160,7 @@ export const GUIDE_PAGES = [
       { q: 'Stuck on what price to ask?', a: [
         'Here\'s how to work it out, without giving your details to anyone:',
         { ol: [
-          'Get an idea of your home\'s value with a free online estimate from OnTheHouse. You don\'t need to give your name or number to see it. Check before you list, as some sites hide the estimate once a home is for sale.',
+          'Get an idea of your home\'s value with a free online estimate from websites like OnTheHouse. You don\'t need to give your name or number to see it. Check before you list, as some sites hide the estimate once a home is for sale.',
           'Check the estimate\'s confidence level. High confidence gives you a good starting range. Low confidence means there\'s less data near you, so lean more on the next steps.',
           'Look at homes like yours that sold nearby recently: same bedrooms, similar land and condition.',
           'Look at what\'s for sale now. That\'s your competition.',

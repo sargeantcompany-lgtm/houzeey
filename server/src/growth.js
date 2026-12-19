@@ -116,7 +116,7 @@ async function sendEach(rows, build) {
 // Share 1: email approved buyer's agents who cover the suburb (or postcode) and haven't unsubscribed.
 async function emailBuyerAgents(l) {
   const agents = await pool.query(`
-    SELECT id, name, email, unsubscribe_token FROM buyer_agents
+    SELECT id, name, email, unsubscribe_token, source FROM buyer_agents
     WHERE status = 'approved' AND unsubscribed_at IS NULL
       AND (cardinality(states) = 0 OR $1 = ANY(states))
       AND (lower($2) = ANY(areas) OR $3 = ANY(areas))
@@ -130,7 +130,9 @@ async function emailBuyerAgents(l) {
       'The owner is selling privately on Houzeey. Your buyers can watch the video tour and register interest on the listing.'],
     url, buttonText: 'See the listing',
     unsubscribeToken: a.unsubscribe_token,
-    why: "You're getting this because you signed up to Houzeey's buyer's agent network for this area.",
+    why: a.source === 'admin'
+      ? "You're getting this because your email is published as a buyer's agent covering this area. Unsubscribe and we won't email you again."
+      : "You're getting this because you signed up to Houzeey's buyer's agent network for this area.",
   }))
 }
 

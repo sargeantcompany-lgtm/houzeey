@@ -179,12 +179,54 @@ router.get('/admin/buyer-agents', requireAuth, requireAdmin, async (req, res) =>
   const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending'
   try {
     const r = await pool.query(`
-      SELECT id, name, agency, licence, email, phone, states, areas, status, unsubscribed_at, reviewed_at, created_at
+      SELECT id, name, agency, licence, email, phone, states, areas, status, source, source_note, unsubscribed_at, reviewed_at, created_at
       FROM buyer_agents WHERE status = $1 ORDER BY created_at DESC LIMIT 500`, [status])
     res.json(r.rows)
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: "Could not load buyer's agents." })
+  }
+})
+
+// POST /api/growth/admin/buyer-agents/import { rows: [{ name, agency, email, phone, licence, states, areas }], source_note, published: true }
+// Adds many agents at once, approved, from their own published business details (agency website, directory).
+// Spam Act: only addresses the agents publish for their work, and not ones that say "no marketing".
+// Existing emails are left alone, so an agent who unsubscribed is never added back.
+router.post('/admin/buyer-agents/import', requireAuth, requireAdmin, async (req, res) => {
+  const rows = Array.isArray(req.body.rows) ? req.body.rows : []
+  if (!rows.length) return res.status(400).json({ error: 'There are no agents to add.' })
+  if (rows.length > 3000) return res.status(400).json({ error: 'Add at most 3,000 agents at a time.' })
+  if (req.body.published !== true) return res.status(400).json({ error: 'Tick the box to confirm these are published business emails.' })
+  const note = text(req.body.source_note, 255)
+  if (!note) return res.status(400).json({ error: 'Say where the list came from, for example "Agency websites, December 2026".' })
+  const problems = []
+  const good = []
+  const seen = new Set()
+  rows.forEach((r, i) => {
+    const v = {
+      name: text(r?.name, 255), agency: text(r?.agency, 255), licence: text(r?.licence, 100) || null,
+      email: cleanEmail(text(r?.email, 255)), phone: text(r?.phone, 50) || null,
+      states: cleanStates(r?.states), areas: cleanAreas(r?.areas, 200),
+    }
+    const why = !v.name ? 'no name' : !v.agency ? 'no agency' : !EMAIL.test(v.email) ? 'email is not valid'
+      : !v.states.length ? 'no state' : !v.areas.length ? 'no suburbs or postcodes' : seen.has(v.email) ? 'listed twice' : null
+    if (why) problems.push({ row: i + 1, why })
+    else { seen.add(v.email); good.push(v) }
+  })
+  try {
+    let added = 0
+    for (const v of good) {
+      const r = await pool.query(`
+        INSERT INTO buyer_agents (name, agency, licence, email, phone, states, areas, unsubscribe_token, status, reviewed_at, source, source_note)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'approved', NOW(), 'admin', $9)
+        ON CONFLICT (email) DO NOTHING`,
+      [v.name, v.agency, v.licence, v.email, v.phone, v.states, v.areas, crypto.randomBytes(24).toString('hex'), note])
+      added += r.rowCount
+    }
+    res.json({ added, already: good.length - added, problems: problems.slice(0, 200), problem_count: problems.length })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: "Could not add the agents." })
   }
 })
 

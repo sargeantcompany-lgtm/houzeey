@@ -114,6 +114,7 @@ export const api = {
     agentSignup: (data) => post('/api/growth/buyer-agents', data),
     adminAgents: (status = 'pending') => get(`/api/growth/admin/buyer-agents?status=${status}`),
     reviewAgent: (id, status) => put(`/api/growth/admin/buyer-agents/${id}`, { status }),
+    importAgents: body => post('/api/growth/admin/buyer-agents/import', body),
     unsubscribe: (token) => post('/api/growth/unsubscribe', { token }),
     searches: () => get('/api/growth/searches'),
     addSearch: (data) => post('/api/growth/searches', data),
