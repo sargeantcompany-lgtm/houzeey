@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 
@@ -6,8 +6,10 @@ import { Button, ErrorText, Field } from '@/components/Form';
 import { Logo } from '@/components/Logo';
 import { authStyles as styles } from '@/components/authStyles';
 import { useAuth } from '@/lib/auth';
+import { useGoBackOrHome } from '@/lib/nav';
 
 export default function LoginScreen() {
+  const goBackOrHome = useGoBackOrHome();
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -20,7 +22,7 @@ export default function LoginScreen() {
     setError('');
     try {
       await login(email, password);
-      router.back();
+      goBackOrHome();
     } catch (e) {
       setError((e as Error).message);
     } finally {

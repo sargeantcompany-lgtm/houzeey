@@ -190,7 +190,7 @@ export default function LiveScreen() {
       {report && (
         <View style={styles.report}>
           <Text style={styles.reportLabel}>{report.messageId ? 'What’s wrong with this message?' : 'What’s wrong with this live stream?'}</Text>
-          <TextInput style={styles.reportInput} value={reason} onChangeText={setReason} maxLength={1000} multiline placeholderTextColor={colors.muted} />
+          <TextInput accessibilityLabel={report.messageId ? "What’s wrong with this message?" : "What’s wrong with this live stream?"} style={styles.reportInput} value={reason} onChangeText={setReason} maxLength={1000} multiline placeholderTextColor={colors.muted} />
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Pressable style={[styles.btnSm, !reason.trim() && { opacity: 0.4 }]} disabled={!reason.trim()} onPress={sendReport}><Text style={styles.btnText}>Send report</Text></Pressable>
             <Pressable style={styles.btnSmOutline} onPress={() => { setReport(null); setReason(''); }}><Text style={styles.btnOutlineText}>Cancel</Text></Pressable>
@@ -218,7 +218,7 @@ export default function LiveScreen() {
           {!!error && <Text style={styles.error}>{error}</Text>}
           {room.status !== 'ended' && (
             <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-              <TextInput
+              <TextInput accessibilityLabel={room.is_owner ? 'Answer a question' : 'Ask a question'}
                 style={styles.input}
                 value={text}
                 onChangeText={setText}

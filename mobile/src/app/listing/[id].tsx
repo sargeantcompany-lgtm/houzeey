@@ -229,7 +229,7 @@ export default function ListingScreen() {
             </View>
           ))}
           <View style={styles.composer}>
-            <TextInput
+            <TextInput accessibilityLabel="Add a comment"
               style={styles.composerInput}
               placeholder="Add a comment…"
               placeholderTextColor={colors.muted}

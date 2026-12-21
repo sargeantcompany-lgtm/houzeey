@@ -74,7 +74,7 @@ export default function HomeScreen() {
       <Logo />
       <View style={styles.searchBox}>
         <Icon name="search" size={18} color={colors.muted} />
-        <TextInput
+        <TextInput accessibilityLabel="Search suburb, postcode or state"
           style={styles.searchInput}
           placeholder="Search suburb, postcode or state"
           placeholderTextColor={colors.muted}

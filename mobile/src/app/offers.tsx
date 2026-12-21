@@ -122,10 +122,10 @@ function OfferCard({ offer, tab, focus, onChanged }: { offer: Offer; tab: Tab; f
         <View style={{ gap: 12 }}>
           <View style={{ gap: 6 }}>
             <Text style={styles.label}>Counter-offer ($)</Text>
-            <TextInput style={styles.input} value={amount} onChangeText={setAmount} keyboardType="number-pad" maxLength={11} />
+            <TextInput accessibilityLabel="Counter-offer amount in dollars" style={styles.input} value={amount} onChangeText={setAmount} keyboardType="number-pad" maxLength={11} />
           </View>
           <Choice label="Settlement" value={days} onChange={setDays} options={[['30', '30 days'], ['42', '42 days'], ['60', '60 days'], ['90', '90 days']]} />
-          <TextInput style={[styles.input, { minHeight: 60 }]} value={note} onChangeText={setNote} multiline placeholder="Message (optional)" placeholderTextColor={colors.muted} />
+          <TextInput accessibilityLabel="Message with your counter-offer (optional)" style={[styles.input, { minHeight: 60 }]} value={note} onChangeText={setNote} multiline placeholder="Message (optional)" placeholderTextColor={colors.muted} />
           <Button title="Send counter-offer" onPress={sendCounter} loading={busy} />
           <Pressable onPress={() => setCountering(false)}><Text style={styles.link}>Cancel</Text></Pressable>
         </View>
@@ -146,7 +146,7 @@ function OfferCard({ offer, tab, focus, onChanged }: { offer: Offer; tab: Tab; f
       )}
       {active && (
         <View style={styles.composer}>
-          <TextInput style={styles.composerInput} value={message} onChangeText={setMessage} placeholder="Message without changing the offer" placeholderTextColor={colors.muted} />
+          <TextInput accessibilityLabel="Message without changing the offer" style={styles.composerInput} value={message} onChangeText={setMessage} placeholder="Message without changing the offer" placeholderTextColor={colors.muted} />
           <Pressable onPress={sendMessage} disabled={!message.trim()} hitSlop={8}><Text style={[styles.link, !message.trim() && { opacity: 0.4 }]}>Send</Text></Pressable>
         </View>
       )}

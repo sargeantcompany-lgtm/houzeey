@@ -9,6 +9,7 @@ import { Button, ErrorText } from '@/components/Form';
 import { Icon } from '@/components/Icon';
 import { api, type IdentityCheck } from '@/lib/api';
 import { colors, radius, serif } from '@/lib/theme';
+import { useGoBackOrHome } from '@/lib/nav';
 
 const inReview = (s: IdentityCheck | null) => s?.method === 'didit' && s.status === 'pending' && /review/i.test(s.provider_status || '');
 const unfinishedQuick = (s: IdentityCheck | null) => s?.method === 'didit' && s.status === 'pending' && !inReview(s);
@@ -25,6 +26,7 @@ function Message({ icon, title, text, children }: { icon: 'check' | 'person'; ti
 }
 
 export default function VerifyIdentityScreen() {
+  const goBackOrHome = useGoBackOrHome();
   const [status, setStatus] = useState<IdentityCheck | null>(null);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<'choose' | 'checking' | 'still'>('choose');
@@ -99,10 +101,10 @@ export default function VerifyIdentityScreen() {
   }
 
   if (status?.status === 'approved') {
-    return <Message icon="check" title="Your ID is verified" text="You can now list your home, register interest in homes and request inspections."><Button title="List my home" onPress={() => router.replace('/sell/new')} /><Button title="Done" variant="outline" onPress={() => router.back()} /></Message>;
+    return <Message icon="check" title="Your ID is verified" text="You can now list your home, register interest in homes and request inspections."><Button title="List my home" onPress={() => router.replace('/sell/new')} /><Button title="Done" variant="outline" onPress={() => goBackOrHome()} /></Message>;
   }
   if (inReview(status)) {
-    return <Message icon="person" title="Being reviewed" text="Your quick ID check needs a closer look by our verification partner. We’ll email you as soon as it’s done."><Button title="Done" onPress={() => router.back()} /></Message>;
+    return <Message icon="person" title="Being reviewed" text="Your quick ID check needs a closer look by our verification partner. We’ll email you as soon as it’s done."><Button title="Done" onPress={() => goBackOrHome()} /></Message>;
   }
 
   const declined = status?.method === 'didit' && status.status === 'rejected';

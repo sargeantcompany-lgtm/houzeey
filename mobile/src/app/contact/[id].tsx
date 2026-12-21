@@ -49,7 +49,7 @@ export default function ContactOwnerScreen() {
         </View>
         <View style={{ gap: 6 }}>
           <Text style={styles.label}>Message</Text>
-          <TextInput style={styles.input} multiline maxLength={2000} value={message} onChangeText={setMessage}
+          <TextInput accessibilityLabel="Message" style={styles.input} multiline maxLength={2000} value={message} onChangeText={setMessage}
             placeholder="Hi, I'm interested in this home…" placeholderTextColor={colors.muted} />
         </View>
         <ErrorText>{error}</ErrorText>

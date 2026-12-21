@@ -195,7 +195,7 @@ function BuyerView({ listing, reload }: { listing: ListingDetail; reload: () => 
             <View style={styles.chips}>{TIMES.map((t, i) => <Chip key={i} label={timeLabel(t)} on={time === i} onPress={() => setTime(i)} />)}</View>
           </>}
           <Text style={styles.label}>Message to the owner (optional)</Text>
-          <TextInput style={styles.input} multiline maxLength={500} value={notes} onChangeText={setNotes} />
+          <TextInput accessibilityLabel="Message to the owner (optional)" style={styles.input} multiline maxLength={500} value={notes} onChangeText={setNotes} />
         </View>
         <ErrorText>{error}</ErrorText>
         <Button title={mustWatch ? 'Watch the video first' : !registered ? 'Register your interest first' : 'Request inspection'} onPress={submit} loading={sending} disabled={mustWatch || !registered} />

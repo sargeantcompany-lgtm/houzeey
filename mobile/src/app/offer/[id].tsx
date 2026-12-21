@@ -71,7 +71,7 @@ export default function MakeOfferScreen() {
         </View>
         <View style={{ gap: 6 }}>
           <Text style={styles.label}>Message to the owner (optional)</Text>
-          <TextInput style={styles.input} multiline maxLength={1000} value={message} onChangeText={setMessage}
+          <TextInput accessibilityLabel="Message to the owner (optional)" style={styles.input} multiline maxLength={1000} value={message} onChangeText={setMessage}
             placeholder="e.g. We're pre-approved and can be flexible on settlement." placeholderTextColor={colors.muted} />
         </View>
         <ErrorText>{error}</ErrorText>

@@ -23,7 +23,10 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO"]
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "single",
@@ -44,11 +47,12 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Houzeey uses your photos so you can add pictures and video tours of your home, and a photo of your ID.",
-          "cameraPermission": "Houzeey uses your camera so you can photograph your home, film a video tour and stream your live open house.",
+          "photosPermission": "Houzeey uses your photos so you can add pictures and video tours of your home to your listing.",
+          "cameraPermission": "Houzeey uses your camera so you can photograph your home, film a video tour, stream your live open house and do the quick ID check.",
           "microphonePermission": "Houzeey uses your microphone to record sound in your video tour and so buyers can hear you during your live open house."
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,

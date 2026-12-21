@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -6,8 +6,10 @@ import { Button, ErrorText, Field } from '@/components/Form';
 import { useAuth } from '@/lib/auth';
 import { colors, radius } from '@/lib/theme';
 import { authStyles as shared } from '@/components/authStyles';
+import { useGoBackOrHome } from '@/lib/nav';
 
 export default function RegisterScreen() {
+  const goBackOrHome = useGoBackOrHome();
   const { register } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -23,7 +25,7 @@ export default function RegisterScreen() {
     setError('');
     try {
       await register({ name, email, password, role });
-      router.back();
+      goBackOrHome();
     } catch (e) {
       setError((e as Error).message);
     } finally {
