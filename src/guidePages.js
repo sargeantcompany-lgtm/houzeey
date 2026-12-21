@@ -21,7 +21,6 @@
 // A block of text is a string (one paragraph) or a list of paragraphs and { ol: [...] } lists.
 
 const ID_HOLD = 'Not true yet: the ID photos people uploaded before Didit are still stored. Remove this hold once Adam has confirmed "delete now" and they are deleted.'
-const REFERRAL_HOLD = 'Not true yet: Houzeey has no referral partners or advertisers and earns no referral fees (Settle Easy pays none). Release this once a paid partner is signed up.'
 
 export const GUIDE_PAGES = [
   {
@@ -143,7 +142,7 @@ export const GUIDE_PAGES = [
     path: '/faq',
     kind: 'faq',
     approved: false,
-    checkBy: 'Adam. Question 4 is held until Houzeey has a paid referral partner',
+    checkBy: 'Adam',
     updated: '19 December 2026',
     title: 'Questions owners ask about selling on Houzeey',
     description: 'Answers to the questions owners ask first about selling their home on Houzeey: buyers, sharing, cost, listing, inspections, offers, price, legal and safety, help and ID checks.',
@@ -155,8 +154,9 @@ export const GUIDE_PAGES = [
         a: 'Yes. Every home is posted on Houzeey\'s social media pages. Our Buyer Smart Match system matches your home with buyers in our database who are looking for a home like yours, and Houzeey is linked to buyer\'s agents around the country.' },
       { q: 'Do I have to share it on social media?', a: 'No. Your home is still posted on Houzeey\'s social media pages. Sharing your listing and tagging @houzeey is optional, and each share unlocks more reach: share 1 sends it to buyer\'s agents, share 2 features it in our weekly new-in-nearby-suburbs post, and share 3 emails it to the Houzeey buyer database.' },
       { q: 'What does it cost?', a: 'Houzeey is free to use.' },
-      { q: 'If it\'s free, how does Houzeey make money?', hold: REFERRAL_HOLD,
-        a: 'Houzeey runs on modern technology, which keeps our costs low, so we don\'t charge you to sell. Instead, we earn a referral fee from trusted partners: conveyancers, removalists, mortgage brokers and advertisers. We only ever recommend them, and using them is always your choice.' },
+      { q: 'If it\'s free, how does Houzeey make money?',
+        // Aslam, 21 December 2026: "we will be partnering with", not "in future".
+        a: 'Houzeey runs on modern technology, which keeps our costs low, so we don\'t charge you to sell. We will be partnering with conveyancers, removalists, mortgage brokers and advertisers, and will earn a referral fee from them. If a partner pays us a fee, we\'ll tell you, and using them is always your choice.' },
       { q: 'How easy is it to list?', a: 'Verify your ID once with Didit, our ID verification partner, then the listing wizard walks you through it: photos, a video tour and your home\'s details. Add your solicitor\'s details now or later, or choose a solicitor who handles owner sales from our list. Then publish.' },
       { q: 'How do inspections work?', a: 'Anyone can watch your video tour. To register their interest in your home, buyers verify their ID with Didit, so every buyer who books an inspection or joins a live open house is ID-checked. Your buyers come qualified, with these questions already answered: Is their finance approved? Are they ready to settle in 30, 60 or 90 days? Is their purchase subject to selling their own home? These are the standard questions, but as the owner you can set other questions you\'d like answered before an inspection. When a buyer feels like the right fit, they request an inspection time and you choose whether to confirm it. You can also invite serious buyers to a live open house in the app, where they ask questions in the chat.' },
       { q: 'How do offers and negotiating work?', a: 'Buyers make offers in the app. You can accept, reject or send a counter-offer, all in writing, with no agent in the middle. Once you accept an offer, it goes to your solicitor, and a deal checklist tracks everything through to settlement.' },
