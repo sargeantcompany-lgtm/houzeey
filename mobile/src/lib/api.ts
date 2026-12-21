@@ -63,6 +63,7 @@ async function request<T>(path: string, options: { method?: string; body?: unkno
 const get = <T>(path: string) => request<T>(path);
 const post = <T>(path: string, body: unknown = {}) => request<T>(path, { method: 'POST', body });
 const del = <T>(path: string, body?: unknown) => request<T>(path, { method: 'DELETE', body });
+const put = <T>(path: string, body: unknown) => request<T>(path, { method: 'PUT', body });
 
 // ---- Types (match the API responses) ----
 export type User = {
@@ -99,6 +100,8 @@ export type Listing = {
   land_size: number | null;
   status: string;
   features: string[];
+  contract_ready?: boolean;
+  review_only?: boolean;
   created_at: string;
   seller_name: string;
   seller_verified?: boolean;
@@ -218,7 +221,7 @@ export type LiveRoom = {
 
 export type LiveMessage = { id: number; body: string; name: string; is_owner: boolean; mine: boolean; user_id?: string; created_at: string };
 
-export type Comment = { id: string; body: string; name: string; created_at: string };
+export type Comment = { id: string; body: string; name: string; created_at: string; user_id?: string };
 
 export type MyListing = Listing & {
   solicitor_review_status: 'pending' | 'approved' | 'rejected' | 'superseded' | null;
@@ -262,7 +265,8 @@ export const api = {
     unsave: (id: string) => del(`/api/saved/${id}`),
   },
   sell: {
-    create: (form: FormData) => post<{ id: string }>('/api/listings', form),
+    create: (form: FormData) => post<{ id: string; status: string }>('/api/listings', form),
+    update: (id: string, data: { status?: string; contract_ready?: boolean }) => put<Listing>(`/api/listings/${id}`, data),
     mine: () => get<MyListing[]>('/api/listings/my'),
     videoUploadUrl: (listingId: string, contentType: string, fileSize: number) =>
       post<{ videoId: string; uploadUrl: string; headers: Record<string, string> }>(
@@ -286,6 +290,13 @@ export const api = {
     hide: (id: string, messageId: number) => del(`/api/live/${id}/chat/${messageId}`),
     block: (id: string, userId: string) => post(`/api/live/${id}/block`, { user_id: userId }),
     report: (id: string, reason: string, messageId?: number) => post(`/api/live/${id}/report`, { reason, ...(messageId ? { message_id: messageId } : {}) }),
+  },
+  // Report a listing, message, comment or person; block someone so you can't message each other.
+  safety: {
+    report: (kind: 'listing' | 'message' | 'comment' | 'user', id: string, reason: string) => post('/api/safety/report', { kind, id, reason }),
+    blocks: () => get<{ id: string; name: string; created_at: string }[]>('/api/safety/blocks'),
+    block: (userId: string) => post('/api/safety/blocks', { user_id: userId }),
+    unblock: (userId: string) => del(`/api/safety/blocks/${userId}`),
   },
   startConversation: (listingId: string, recipientId: string, message: string) =>
     post<{ conversation_id: string }>('/api/conversations', { listing_id: listingId, recipient_id: recipientId, message }),

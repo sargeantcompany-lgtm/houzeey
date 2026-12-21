@@ -289,7 +289,7 @@ export default function Profile() {
               <form className="profile-form pf-danger" onSubmit={handleDeleteAccount}>
                 <div className="pf-section">
                   <h3>Delete account</h3>
-                  <p className="pf-danger-text">This permanently deletes your account, your listings, saved homes and messages. Records of offers or settlements already under way are kept without your personal details.</p>
+                  <p className="pf-danger-text">This permanently deletes your account, your listings, saved homes and messages straight away, and signs you out on every device. Records of offers or settlements already under way are kept for the other party, without your name, email or phone.</p>
                   <label className="full">
                     Enter your password to confirm
                     <input type="password" value={deletePassword} onChange={e => setDeletePassword(e.target.value)} required autoComplete="current-password" />

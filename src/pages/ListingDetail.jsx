@@ -365,6 +365,10 @@ export default function ListingDetail() {
               </div>
             </div>
 
+            {listing.state === 'NSW' && ['active', 'under_offer'].includes(listing.status) && (
+              <p className="contract-note"><strong>Contract of sale available.</strong> Message the owner to ask for a copy.</p>
+            )}
+
             {isOwner ? (
               <div className="offer-cta">
                 <p className="offer-status"><strong>This is your listing</strong><span className="muted">Manage offers and edits from My listings.</span></p>

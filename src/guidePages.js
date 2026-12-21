@@ -38,9 +38,9 @@ export const GUIDE_PAGES = [
       { name: 'Sign up', text: 'Download Houzeey and create a free account.' },
       { name: 'Verify your ID', hold: ID_HOLD,
         text: 'Your ID is checked by Didit, our identity verification partner. Houzeey doesn\'t keep your ID documents. Every seller is verified, so buyers know they\'re dealing with the real owner.' },
-      { name: 'List your home', text: 'The listing wizard walks you through it: photos, a video tour and your home\'s details. Add your solicitor\'s details now or later, or choose a solicitor who handles owner sales from our list. Then publish.' },
+      { name: 'List your home', text: 'The listing wizard walks you through it: photos, a video tour and your home\'s details. Add your solicitor\'s details now or later (except in NSW, where your contract of sale must be ready before you advertise), or choose a solicitor who handles owner sales from our list. Then publish. Houzeey publishes homes in Queensland, New South Wales and Victoria for now.' },
       { name: 'Get seen locally', text: 'Every home is posted on Houzeey\'s social media pages. This happens for every listing, whether you share it or not.' },
-      { name: 'Share to unlock more buyers (optional)', text: 'Share your listing and tag @houzeey with your listing code. Each share unlocks more reach:',
+      { name: 'Share to unlock more buyers (optional)', text: 'Share your listing and tag Houzeey (@houzeey.au on Instagram, or our Facebook page, facebook.com/houzeeyapp) with your listing code. Each share unlocks more reach:',
         list: [
           'Share 1: your home is sent to buyer\'s agents.',
           'Share 2: your home is featured in our weekly new-in-nearby-suburbs post.',
@@ -72,7 +72,7 @@ export const GUIDE_PAGES = [
       'In every state, the buyer must get the seller’s disclosure documents before they sign the contract, and a solicitor or conveyancer prepares them for you. What the documents are called, and how long the buyer’s cooling-off period is, depends on your state.',
       { ol: [
         '*Queensland:* a Form 2 seller disclosure statement with prescribed certificates. Cooling-off is 5 business days.',
-        '*New South Wales:* a contract for sale with the prescribed documents attached. Cooling-off is 5 business days.',
+        '*New South Wales:* a contract for sale with the prescribed documents attached, ready before you advertise your home. Cooling-off is 5 business days.',
         '*Victoria:* a Section 32 vendor’s statement, plus the due diligence checklist for buyers. Cooling-off is 3 business days.',
       ] },
     ],
@@ -91,7 +91,8 @@ export const GUIDE_PAGES = [
         'If you have a pool, you need a pool safety certificate, or a notice of no pool safety certificate given before the contract is signed. Smoke alarms must meet Queensland’s current rules.',
       ] },
       { heading: 'New South Wales', paragraphs: [
-        'Before a buyer signs, the contract for sale must have the prescribed documents attached. These include a title search, the registered plan, a planning certificate from the council and a drainage diagram. Have the contract ready before you start showing buyers.',
+        'Before a buyer signs, the contract for sale must have the prescribed documents attached. These include a title search, the registered plan, a planning certificate from the council and a drainage diagram.',
+        'Selling in NSW? Your contract of sale must be prepared by a solicitor or licensed conveyancer before you can advertise your home. On Houzeey, your listing stays a private draft until you tick that your contract of sale is ready, with the required documents attached, and that buyers can ask to see it. Live NSW homes show: “Contract of sale available. Message the owner to ask for a copy.”',
         'If you have a pool or spa, a pool compliance certificate (or a valid occupation certificate or non-compliance certificate) must be attached to the contract.',
         'Buyers usually have a five business day cooling-off period. A buyer who ends the contract during cooling-off loses 0.25% of the price. The buyer’s solicitor can waive cooling-off with a certificate, and there is no cooling-off at auction.',
       ] },
@@ -102,7 +103,7 @@ export const GUIDE_PAGES = [
         'Pools and spas must be registered with your council, with a current compliance certificate.',
       ] },
       { heading: 'Selling on Houzeey', paragraphs: [
-        'You can list before you choose a solicitor or conveyancer, but you need one before you accept an offer. Engage them early so your disclosure documents are ready before buyers want to sign. Read the [step-by-step guide](/sell-my-own-home) to see how the rest works.',
+        'Houzeey publishes homes in Queensland, New South Wales and Victoria for now. You can list before you choose a solicitor or conveyancer, except in NSW, but you need one before you accept an offer. In NSW, your contract of sale must be prepared before you advertise, so your listing stays a private draft until it’s ready. Engage them early so your disclosure documents are ready before buyers want to sign. Read the [step-by-step guide](/sell-my-own-home) to see how the rest works.',
       ] },
     ],
     note: 'General information only, not legal advice. Rules change, so confirm the current requirements with a solicitor or conveyancer in your state.',
@@ -166,12 +167,13 @@ export const GUIDE_PAGES = [
     faqs: [
       { q: 'Will buyers see my home?',
         a: 'Yes. Every home is posted on Houzeey\'s social media pages. Our Buyer Smart Match system matches your home with buyers in our database who are looking for a home like yours, and Houzeey is linked to buyer\'s agents around the country.' },
-      { q: 'Do I have to share it on social media?', a: 'No. Your home is still posted on Houzeey\'s social media pages. Sharing your listing and tagging @houzeey is optional, and each share unlocks more reach: share 1 sends it to buyer\'s agents, share 2 features it in our weekly new-in-nearby-suburbs post, and share 3 emails it to the Houzeey buyer database.' },
+      { q: 'Do I have to share it on social media?', a: 'No. Your home is still posted on Houzeey\'s social media pages. Sharing your listing and tagging Houzeey (@houzeey.au on Instagram, or our Facebook page, facebook.com/houzeeyapp) is optional, and each share unlocks more reach: share 1 sends it to buyer\'s agents, share 2 features it in our weekly new-in-nearby-suburbs post, and share 3 emails it to the Houzeey buyer database.' },
       { q: 'What does it cost?', a: 'Houzeey is free to use.' },
       { q: 'If it\'s free, how does Houzeey make money?',
         // Aslam, 21 December 2026: "we will be partnering with", not "in future".
         a: 'Houzeey runs on modern technology, which keeps our costs low, so we don\'t charge you to sell. We will be partnering with conveyancers, removalists, mortgage brokers and advertisers, and will earn a referral fee from them. If a partner pays us a fee, we\'ll tell you, and using them is always your choice.' },
-      { q: 'How easy is it to list?', a: 'Verify your ID once with Didit, our ID verification partner, then the listing wizard walks you through it: photos, a video tour and your home\'s details. Add your solicitor\'s details now or later, or choose a solicitor who handles owner sales from our list. Then publish.' },
+      { q: 'How easy is it to list?', a: 'Verify your ID once with Didit, our ID verification partner, then the listing wizard walks you through it: photos, a video tour and your home\'s details. Add your solicitor\'s details now or later (except in NSW, where your contract of sale must be ready before you advertise), or choose a solicitor who handles owner sales from our list. Then publish.' },
+      { q: 'Which states can I sell in?', a: 'Houzeey publishes homes in Queensland, New South Wales and Victoria for now. In other states it\'s coming soon, and you can save your listing as a draft. Selling in NSW? Your contract of sale must be prepared by a solicitor or licensed conveyancer before you can advertise your home. You can save your listing as a draft until it\'s ready.' },
       { q: 'How do inspections work?', a: 'Anyone can watch your video tour. To register their interest in your home, buyers verify their ID with Didit, so every buyer who books an inspection or joins a live open house is ID-checked. Your buyers come qualified, with these questions already answered: Is their finance approved? Are they ready to settle in 30, 60 or 90 days? Is their purchase subject to selling their own home? These are the standard questions, but as the owner you can set other questions you\'d like answered before an inspection. When a buyer feels like the right fit, they request an inspection time and you choose whether to confirm it. You can also invite serious buyers to a live open house in the app, where they ask questions in the chat.' },
       { q: 'How do offers and negotiating work?', a: 'Buyers make offers in the app. You can accept, reject or send a counter-offer, all in writing, with no agent in the middle. Once you accept an offer, it goes to your solicitor, and a deal checklist tracks everything through to settlement.' },
       { q: 'Stuck on what price to ask?', a: [

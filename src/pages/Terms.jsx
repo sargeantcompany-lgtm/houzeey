@@ -16,6 +16,7 @@ export default function Terms() {
 
             <h2>1. About Houzeey</h2>
             <p>{LEGAL_ENTITY} ("Houzeey", "we", "our") operates an online platform that connects Australian property buyers and private owners selling their homes. Agency and buyer-agent listings are not accepted. By using the platform, you agree to these Terms.</p>
+            <p>Houzeey is an advertising platform. Owners create and control their own listings and deal directly with buyers. Houzeey does not act as agent for owners or buyers, does not negotiate for them, and does not receive commission on a sale.</p>
 
             <h2>2. Eligibility</h2>
             <p>You must be 18 years or older and legally capable of entering contracts under Australian law to use Houzeey. By registering, you confirm this.</p>
@@ -30,9 +31,10 @@ export default function Terms() {
               <li>All information provided is accurate and not misleading</li>
               <li>You will comply with all applicable Australian consumer law obligations</li>
               <li>You will not list properties you do not have rights over</li>
-              <li>You will add a solicitor or conveyancer before you accept an offer</li>
+              <li>You will add a solicitor or conveyancer before you accept an offer (except in NSW, where you need one before you advertise)</li>
+              <li>In NSW, your contract of sale has been prepared by a solicitor or licensed conveyancer, with the required documents attached, before your home is advertised, and buyers can ask to see it</li>
             </ul>
-            <p>A listing is published once the owner&apos;s identity has been verified. Houzeey does not independently verify ownership, title, source documents or the truth of listing information. Houzeey may remove listings at its discretion without notice if they breach these Terms or applicable laws.</p>
+            <p>Houzeey publishes homes in Queensland, New South Wales and Victoria only. In other states, listings can be saved as private drafts until Houzeey opens there. A listing is published once the owner&apos;s identity has been verified and, in NSW, once the owner confirms that the contract of sale is ready. Until then it stays a private draft that only the owner can see, and it is never shown to buyers, posted or emailed. Houzeey does not independently verify ownership, title, source documents or the truth of listing information. Houzeey may remove listings at its discretion without notice if they breach these Terms or applicable laws.</p>
 
             <h2>5. Offers and Transactions</h2>
             <p>Houzeey provides tools for submitting, negotiating and accepting offers. However, an offer submitted through Houzeey is <em>not</em> legally binding until a formal contract is signed by both parties and witnessed appropriately. Houzeey's letter of offer tool is for indicative purposes only and does not constitute a binding contract of sale.</p>
@@ -52,12 +54,14 @@ export default function Terms() {
             <ul>
               <li>Post fraudulent, misleading or deceptive listings</li>
               <li>Engage in property fraud, scams or similar conduct</li>
-              <li>Harass, threaten or abuse other users, including in live open home chats</li>
+              <li>Harass, threaten or abuse other users, including in messages, comments and live open home chats</li>
+              <li>Post objectionable content, including hateful, discriminatory, sexual or violent material</li>
               <li>Record or share another person&apos;s live open home without the owner&apos;s permission</li>
               <li>Attempt to circumvent the platform's security measures</li>
               <li>Use automated scraping tools without written permission</li>
               <li>Use the platform for money laundering or other illegal purposes</li>
             </ul>
+            <p>Houzeey has no tolerance for objectionable content or abusive users. You can report a listing, message, comment or person, and block another user, from the Houzeey app or through the support form. We review reports within 24 hours and may remove content or suspend accounts that break these Terms.</p>
 
             <h2>10. Limitation of Liability</h2>
             <p>To the maximum extent permitted by law, Houzeey's liability for any claim is limited to the greater of AUD $100 or the fees paid by you to Houzeey in the 3 months preceding the claim. We are not liable for any property transaction that does not proceed or for losses arising from relying on platform content.</p>

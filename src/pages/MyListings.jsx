@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { api } from '../api'
+import { FACEBOOK_URL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from '../siteConfig'
 import { Cover, FeatureLine, priceText, timeAgo, toast } from '../craft/ui'
 import BuyerProfile, { Answers } from '../components/BuyerProfile'
 import SolicitorPicker from '../components/SolicitorPicker'
 import { EMPTY_SOLICITOR, solicitorPayload, solicitorProblems } from '../solicitorForm'
+import { canPublish, COMING_SOON_TEXT, COMING_SOON_TITLE, NSW_CONTRACT_NOTICE, NSW_CONTRACT_TICK, PUBLISH_STATES } from '../publishRules'
 
 const STATUS = {
+  draft: ['Draft (private)', 'is-wait'],
   pending_review: ['Not live yet', 'is-wait'],
   needs_changes: ['Not live yet', 'is-turn'],
   active: ['Live', 'is-ok'],
@@ -101,7 +104,7 @@ function SharePanel({ listing }) {
   return (
     <div className="share-panel">
       <h3>Share to reach more buyers</h3>
-      <p className="muted">Post your listing on Facebook, Instagram or anywhere public. Use the share text so your post has your link and code <strong>{data.code}</strong>. Then paste the link to your post below. Each post we confirm unlocks more:</p>
+      <p className="muted">Post your listing on Facebook, Instagram or anywhere public. Use the share text so your post has your link and code <strong>{data.code}</strong>, and tag Houzeey: <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">{INSTAGRAM_HANDLE}</a> on Instagram, or our Facebook page, <a href={FACEBOOK_URL} target="_blank" rel="noopener noreferrer">facebook.com/houzeeyapp</a>. Then paste the link to your post below. Each post we confirm unlocks more:</p>
       <ol className="share-levels">
         {data.levels.map(l => (
           <li key={l.level} className={l.unlocked ? 'is-on' : ''}>
@@ -200,6 +203,24 @@ function InterestedBuyers({ listing }) {
   )
 }
 
+// Why a draft isn't live, and (in NSW) the contract tick that lets it go live.
+function DraftNote({ listing, onSaved }) {
+  const [saving, setSaving] = useState(false)
+  if (listing.review_only) return <div className="state-note" role="note"><p><strong>Test home for Apple App Review.</strong> It can never be published.</p></div>
+  if (!PUBLISH_STATES.includes(listing.state)) return <div className="state-note" role="note"><p><strong>{COMING_SOON_TITLE}.</strong> {COMING_SOON_TEXT}</p></div>
+  if (listing.state !== 'NSW' || listing.contract_ready) return null
+  async function tick(e) {
+    setSaving(true)
+    try { await api.listings.update(listing.id, { contract_ready: e.target.checked }); toast('Saved. You can now put your home on the market.'); onSaved() } catch (err) { toast(err.message) } finally { setSaving(false) }
+  }
+  return (
+    <div className="state-note" role="note">
+      <p>{NSW_CONTRACT_NOTICE}</p>
+      <label className="check-line"><input type="checkbox" checked={false} onChange={tick} disabled={saving} /> {NSW_CONTRACT_TICK}</label>
+    </div>
+  )
+}
+
 export default function MyListings() {
   const location = useLocation()
   const [listings, setListings] = useState(null)
@@ -208,9 +229,10 @@ export default function MyListings() {
   const [busy, setBusy] = useState(null)
   // Opened from the "a buyer is interested" alert.
   const [openInterest, setOpenInterest] = useState(() => new URLSearchParams(location.search).get('interest'))
-  const notice = location.state?.listingSubmitted
-    ? 'Your home is live. Share it to reach more buyers. If you haven’t added a solicitor yet, add one before you accept an offer.'
-    : ''
+  const savedDraft = Boolean(location.state?.draft)
+  const notice = !location.state?.listingSubmitted ? ''
+    : savedDraft ? 'Your listing is saved as a private draft. Only you can see it. It isn’t shown to buyers, posted or emailed until you put it on the market.'
+      : 'Your home is live. Share it to reach more buyers. If you haven’t added a solicitor yet, add one before you accept an offer.'
   // Opened from the "add your solicitor" reminder.
   const solicitorFor = new URLSearchParams(location.search).get('solicitor')
   // Opened from a share review alert.
@@ -244,7 +266,7 @@ export default function MyListings() {
         </div>
       </section>
       <div className="container">
-        {notice && <p className="offer-status" role="status" style={{ marginTop: 24 }}><strong>You&apos;re live</strong><span>{notice}</span></p>}
+        {notice && <p className="offer-status" role="status" style={{ marginTop: 24 }}><strong>{savedDraft ? 'Draft saved' : 'You’re live'}</strong><span>{notice}</span></p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         {listings === null ? <p className="muted" style={{ padding: '32px 0' }}>Loading…</p> : listings.length ? (
           <div className="mine-list">
@@ -261,6 +283,7 @@ export default function MyListings() {
                     <p className="muted">{priceText(l)} · {l.views || 0} views · {Number(l.enquiries) || 0} messages · {Number(l.interested_count) || 0} interested</p>
                     {['active', 'under_offer'].includes(l.status) && <p className="mine-match"><strong>{l.matching_buyers || 0}</strong> buyer{l.matching_buyers === 1 ? '' : 's'} on Houzeey match{l.matching_buyers === 1 ? 'es' : ''} your home{l.code ? <span className="muted"> · Listing code {l.code}</span> : null}</p>}
                     <FeatureLine listing={l} />
+                    {l.status === 'draft' && <DraftNote listing={l} onSaved={load} />}
                     {l.status !== 'sold' && <SolicitorPanel key={`${l.id}-${l.solicitor_name || ''}-${solicitorFor === l.id}`} listing={l} onSaved={load} autoOpen={solicitorFor === l.id} />}
                     <div className="mine-actions" style={{ marginTop: 12 }}>
                       <Link className="btn btn-outline btn-sm" to={`/listing/${l.id}`}>View</Link>
@@ -274,7 +297,7 @@ export default function MyListings() {
                         <button className="btn btn-outline btn-sm" aria-expanded={openShare === l.id}
                           onClick={() => setOpenShare(o => (o === l.id ? null : l.id))}>Share to unlock ({Math.min(Number(l.approved_shares) || 0, 3)}/3)</button>
                       </>}
-                      {['pending_review', 'needs_changes', 'withdrawn'].includes(l.status) && (
+                      {['draft', 'pending_review', 'needs_changes', 'withdrawn'].includes(l.status) && !l.review_only && canPublish(l.state, l.contract_ready) && (
                         <button className="btn btn-outline btn-sm" disabled={busy === l.id}
                           onClick={() => run(l.id, () => api.listings.update(l.id, { status: 'active' }), 'Your home is live')}>Put on the market</button>
                       )}

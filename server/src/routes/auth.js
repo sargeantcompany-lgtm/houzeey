@@ -235,8 +235,10 @@ router.post('/reset-password', async (req, res) => {
 
 // DELETE /api/auth/account — the signed-in user deletes their own account.
 // Needs the current password. Removes the user outright; if records that must be kept
-// (offers, settlements, payments) still point at them, their personal details are wiped,
-// their listings removed and the login disabled instead.
+// (offers, settlements, payments) still point at them, everything a full delete would remove
+// is removed anyway (sign-ins, messages, saved homes, notifications and so on), their listings
+// that aren't under offer or sold are deleted, and the user row is kept only as "Deleted user"
+// with no name, email, phone or password, so those records stay complete.
 router.delete('/account', requireAuth, async (req, res) => {
   const { password } = req.body || {}
   if (!password) return res.status(400).json({ error: 'Enter your password to delete your account' })
@@ -254,6 +256,28 @@ router.delete('/account', requireAuth, async (req, res) => {
     } catch (err) {
       if (err.code !== '23503') throw err // only fall back when other records still reference the user
       await client.query('ROLLBACK TO SAVEPOINT hard_delete')
+      // Every table whose rows would have been deleted along with the user (ON DELETE CASCADE).
+      // Listings are handled below so homes under offer or sold stay for the other party.
+      const cascades = await client.query(`
+        SELECT DISTINCT kcu.table_name, kcu.column_name
+        FROM information_schema.referential_constraints rc
+        JOIN information_schema.key_column_usage kcu
+          ON kcu.constraint_name = rc.constraint_name AND kcu.constraint_schema = rc.constraint_schema
+        JOIN information_schema.constraint_column_usage ccu
+          ON ccu.constraint_name = rc.constraint_name AND ccu.constraint_schema = rc.constraint_schema
+        WHERE ccu.table_name = 'users' AND ccu.column_name = 'id' AND rc.delete_rule = 'CASCADE'
+          AND kcu.constraint_schema = current_schema() AND kcu.table_name <> 'listings'`)
+      const ident = name => '"' + String(name).replace(/"/g, '""') + '"'
+      for (const { table_name: table, column_name: column } of cascades.rows) {
+        await client.query('SAVEPOINT cascade_one')
+        try {
+          await client.query(`DELETE FROM ${ident(table)} WHERE ${ident(column)} = $1`, [req.user.id])
+        } catch (cascadeErr) {
+          // A row another kept record depends on: leave it, it has no personal details on its own.
+          await client.query('ROLLBACK TO SAVEPOINT cascade_one')
+          console.error(`Account delete: kept rows in ${table}:`, cascadeErr.message)
+        }
+      }
       await client.query(`DELETE FROM listings WHERE user_id = $1 AND status NOT IN ('under_offer', 'sold')`, [req.user.id])
       await client.query(`UPDATE listings SET status = 'withdrawn' WHERE user_id = $1 AND status = 'under_offer'`, [req.user.id])
       await client.query(`
@@ -261,7 +285,8 @@ router.delete('/account', requireAuth, async (req, res) => {
           name = 'Deleted user',
           email = 'deleted-' || id || '@deleted.houzeey.invalid',
           password_hash = $2,
-          phone = NULL, bio = NULL, avatar_url = NULL, verified = FALSE, is_admin = FALSE
+          phone = NULL, bio = NULL, avatar_url = NULL, verified = FALSE, is_admin = FALSE,
+          buyer_finance = NULL, buyer_settle = NULL, buyer_sell_first = NULL
         WHERE id = $1`, [req.user.id, '!deleted-' + crypto.randomBytes(16).toString('hex')])
     }
     await client.query('COMMIT')

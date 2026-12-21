@@ -10,6 +10,7 @@ import { liveOpenHomes } from './social.js'
 import { maskAddress, publicUrl } from '../publicListing.js'
 import { saveListingSolicitor, solicitorFromChoice } from '../solicitors.js'
 import { alertMatchingBuyers, matchingBuyerCount, newListingCode } from '../growth.js'
+import { LIVE_STATUSES, parseTick, publishProblem } from '../publishRules.js'
 
 // Form fields arrive as strings; undefined means "not sent".
 const parseShowAddress = v => v === undefined ? null : [true, 'true', '1', 'on', 'yes'].includes(v)
@@ -309,6 +310,12 @@ router.post('/', requireAuth, upload.array('images', 20), [
   const chosen = await solicitorFromChoice(req.body)
   if (chosen.errors) return fieldErrors(res, chosen.errors)
 
+  // A home goes live only when it's allowed to (see publishRules.js); otherwise, or when the
+  // owner asks, it's saved as a private draft.
+  const contractReady = parseTick(req.body.contract_ready) === true
+  const blocked = publishProblem({ state, contract_ready: contractReady, review_only: false })
+  const status = blocked || parseTick(req.body.save_as_draft) ? 'draft' : 'active'
+
   let client
   let committed = false
   let listing
@@ -319,8 +326,9 @@ router.post('/', requireAuth, upload.array('images', 20), [
     const result = await client.query(`
       INSERT INTO listings
         (user_id, type, property_type, title, address, suburb, state, postcode,
-         beds, baths, cars, land_size, description, price, price_display, price_max, features, show_address, status, code)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'active',$19)
+         beds, baths, cars, land_size, description, price, price_display, price_max, features, show_address, status, code,
+         contract_ready, contract_ready_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$20,$19,$21, CASE WHEN $21 THEN NOW() END)
       RETURNING *
     `, [
       req.user.id, type, property_type, title, address, suburb, state, postcode,
@@ -328,6 +336,7 @@ router.post('/', requireAuth, upload.array('images', 20), [
       description, price, price_display || 'exact', price_max || null, parseFeatures(req.body.features),
       parseShowAddress(req.body.show_address) === true,
       await newListingCode(client),
+      status, contractReady,
     ])
 
     listing = result.rows[0]
@@ -354,9 +363,10 @@ router.post('/', requireAuth, upload.array('images', 20), [
   }
 
   listing.has_solicitor = Boolean(chosen.solicitor)
+  listing.publish_problem = blocked
   res.status(201).json(listing)
   // Smart Match: tell buyers whose saved searches fit this home.
-  alertMatchingBuyers(listing.id)
+  if (status === 'active') alertMatchingBuyers(listing.id)
 })
 
 // The owner's solicitor or conveyancer for a listing. Only the owner can see or change it.
@@ -410,7 +420,7 @@ router.delete('/:id/solicitor', requireAuth, async (req, res) => {
 // PUT /api/listings/:id
 router.put('/:id', requireAuth, upload.array('images', 20), async (req, res) => {
   const requestedStatus = req.body.status
-  if (requestedStatus && !['active', 'under_offer', 'sold', 'withdrawn'].includes(requestedStatus)) {
+  if (requestedStatus && !['draft', 'active', 'under_offer', 'sold', 'withdrawn'].includes(requestedStatus)) {
     return res.status(400).json({ error: 'Invalid listing status.' })
   }
   if (req.body.type && req.body.type !== 'sale') {
@@ -419,7 +429,8 @@ router.put('/:id', requireAuth, upload.array('images', 20), async (req, res) => 
 
   try {
     const existing = await pool.query(
-      'SELECT l.user_id, l.type, l.status, u.role, u.verified FROM listings l JOIN users u ON u.id = l.user_id WHERE l.id = $1',
+      `SELECT l.user_id, l.type, l.status, l.state, l.contract_ready, l.review_only, u.role, u.verified
+       FROM listings l JOIN users u ON u.id = l.user_id WHERE l.id = $1`,
       [req.params.id]
     )
     if (!existing.rowCount) return res.status(404).json({ error: 'Listing not found' })
@@ -442,6 +453,27 @@ router.put('/:id', requireAuth, upload.array('images', 20), async (req, res) => 
       type, property_type, title, address, suburb, state, postcode,
       beds, baths, cars, land_size, description, price, price_display, price_max,
     } = req.body
+    if (state !== undefined && state !== null && !STATES.includes(state)) {
+      return res.status(400).json({ error: 'Choose a state or territory.' })
+    }
+
+    // The home can only be (or stay) live if the rules allow it after this change.
+    const contractReady = parseTick(req.body.contract_ready)
+    const nextStatus = requestedStatus || current.status
+    if (LIVE_STATUSES.includes(nextStatus)) {
+      const blocked = publishProblem({
+        state: state || current.state,
+        contract_ready: contractReady ?? current.contract_ready,
+        review_only: current.review_only,
+      })
+      if (blocked) {
+        const live = LIVE_STATUSES.includes(current.status)
+        return res.status(409).json({
+          code: blocked.code,
+          error: live && !requestedStatus ? `Take your home off the market before making this change. ${blocked.error}` : blocked.error,
+        })
+      }
+    }
 
     const result = await pool.query(`
       UPDATE listings SET
@@ -462,12 +494,15 @@ router.put('/:id', requireAuth, upload.array('images', 20), async (req, res) => 
         price_max = COALESCE($15, price_max),
         status = COALESCE($16, status),
         show_address = COALESCE($18::boolean, show_address),
+        contract_ready_at = CASE WHEN $19::boolean IS TRUE AND NOT contract_ready THEN NOW()
+                                 WHEN $19::boolean IS FALSE THEN NULL ELSE contract_ready_at END,
+        contract_ready = COALESCE($19::boolean, contract_ready),
         updated_at = NOW()
       WHERE id = $17
       RETURNING *
     `, [type, property_type, title, address, suburb, state, postcode,
         beds, baths, cars, land_size, description, price, price_display, price_max, requestedStatus || null,
-        req.params.id, parseShowAddress(req.body.show_address)])
+        req.params.id, parseShowAddress(req.body.show_address), contractReady])
 
     res.json(result.rows[0])
     if (requestedStatus === 'active' && current.status !== 'active') alertMatchingBuyers(req.params.id)

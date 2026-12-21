@@ -36,7 +36,7 @@ export default function MessagesScreen() {
         const unread = Number(c.unread_count) > 0;
         return (
           <Pressable style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.bgAlt }]}
-            onPress={() => router.push({ pathname: '/messages/[id]', params: { id: c.id, name: c.other_user_name, home: c.listing_title || '' } } as unknown as Href)}>
+            onPress={() => router.push({ pathname: '/messages/[id]', params: { id: c.id, name: c.other_user_name, home: c.listing_title || '', other: c.other_user_id } } as unknown as Href)}>
             <View style={styles.avatar}><Text style={styles.avatarText}>{(c.other_user_name || '?')[0]?.toUpperCase()}</Text></View>
             <View style={{ flex: 1, gap: 2 }}>
               <View style={styles.top}>

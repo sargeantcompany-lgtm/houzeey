@@ -52,7 +52,7 @@ export default function Privacy() {
 
             <h2>5. Data retention</h2>
             <ul>
-              <li>Account data: retained while your account is active and for 3 years after closure</li>
+              <li>Account data: kept while your account is open. When you delete your account (from your profile on the website, or Account in the app), your account, listings, saved homes, messages and sign-ins are deleted straight away. If an offer or settlement involving you is already under way, that record is kept for the other party, with your name, email and phone removed</li>
               <li>Property listing and legal-review records: retained while needed to operate the service, resolve disputes and meet legal obligations</li>
               <li>Messages and live open home chat: 2 years</li>
               <li>Marketing contacts: until you unsubscribe or request deletion</li>

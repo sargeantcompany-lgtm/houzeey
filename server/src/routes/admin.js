@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { publishProblem } from '../publishRules.js'
 import pool from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
 import { checkIds } from '../middleware/ids.js'
@@ -156,7 +157,7 @@ router.put('/listings/:id', requireAuth, requireAdmin, async (req, res) => {
   const { status } = req.body
   try {
     const current = await pool.query(`
-      SELECT l.status, u.verified
+      SELECT l.status, l.state, l.contract_ready, l.review_only, u.verified
       FROM listings l JOIN users u ON u.id = l.user_id
       WHERE l.id = $1 AND l.type = 'sale'
     `, [req.params.id])
@@ -166,6 +167,10 @@ router.put('/listings/:id', requireAuth, requireAdmin, async (req, res) => {
     }
     if (status === 'active' && !current.rows[0].verified) {
       return res.status(409).json({ error: "The owner's ID isn't verified, so this listing can't go live." })
+    }
+    if (['active', 'under_offer'].includes(status)) {
+      const blocked = publishProblem(current.rows[0])
+      if (blocked) return res.status(409).json({ error: blocked.error, code: blocked.code })
     }
 
     const result = await pool.query(

@@ -10,6 +10,7 @@ import { api, type SolicitorFirm } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { money, typeLabel } from '@/lib/format';
 import { appendFile, MAX_PHOTOS, pickPhotos, pickVideo, recordVideo, takePhoto, uploadVideo, type Photo, type Video } from '@/lib/media';
+import { canPublish, COMING_SOON_TEXT, COMING_SOON_TITLE, NSW_CONTRACT_NOTICE, NSW_CONTRACT_TICK, PUBLISH_STATES } from '@/lib/publishRules';
 import { colors, radius, serif } from '@/lib/theme';
 
 const STEPS = ['Address & details', 'Photos & video', 'Price & description', 'Your solicitor', 'Review'];
@@ -29,6 +30,7 @@ type Form = {
   solicitor_name: string; solicitor_firm: string; solicitor_email: string; solicitor_phone: string;
   solicitor_licence: string; solicitor_choice: 'now' | 'list' | 'later'; solicitor_directory_id: string; confirm: boolean;
   showAddress: boolean;
+  contractReady: boolean;
 };
 
 function Chips<T extends string>({ options, value, onChange, label }: { options: readonly { value: T; label: string }[]; value: T | T[]; onChange: (v: T) => void; label?: string }) {
@@ -70,7 +72,7 @@ export default function NewListingScreen() {
     beds: 3, baths: 2, cars: 1, size: '', headline: '', description: '',
     price: '', priceMax: '', priceDisplay: 'exact', features: [], showAddress: false,
     solicitor_name: '', solicitor_firm: '', solicitor_email: '', solicitor_phone: '',
-    solicitor_licence: '', solicitor_choice: 'later', solicitor_directory_id: '', confirm: false,
+    solicitor_licence: '', solicitor_choice: 'later', solicitor_directory_id: '', confirm: false, contractReady: false,
   });
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [video, setVideo] = useState<Video | null>(null);
@@ -79,6 +81,7 @@ export default function NewListingScreen() {
   const [progress, setProgress] = useState<string>('');
   const [listingId, setListingId] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
+  const [savedAsDraft, setSavedAsDraft] = useState(false);
   const [firms, setFirms] = useState<SolicitorFirm[] | null>(null);
 
   useEffect(() => {
@@ -110,12 +113,29 @@ export default function NewListingScreen() {
     return '';
   }
 
-  function next() {
+  const publishable = canPublish(form.state, form.contractReady);
+
+  // The NSW contract rule, or "coming soon" for states Houzeey doesn't publish in yet.
+  const stateNote = form.state === 'NSW' ? (
+    <View style={styles.note} accessibilityRole="summary">
+      <Text style={styles.noteText}>{NSW_CONTRACT_NOTICE}</Text>
+      <View style={styles.confirm}>
+        <Switch value={form.contractReady} onValueChange={v => set('contractReady', v)} trackColor={{ true: colors.brand }} accessibilityLabel={NSW_CONTRACT_TICK} />
+        <Text style={styles.confirmText}>{NSW_CONTRACT_TICK}</Text>
+      </View>
+    </View>
+  ) : !PUBLISH_STATES.includes(form.state) ? (
+    <View style={styles.note} accessibilityRole="summary">
+      <Text style={styles.noteText}><Text style={{ fontWeight: '700' }}>{COMING_SOON_TITLE}.</Text> {COMING_SOON_TEXT}</Text>
+    </View>
+  ) : null;
+
+  function next(asDraft = false) {
     const problem = validate();
     if (problem) return setError(problem);
     setError('');
     if (step < STEPS.length - 1) setStep(s => s + 1);
-    else submit();
+    else submit(asDraft || !publishable);
   }
 
   async function addPhotos(source: 'camera' | 'library') {
@@ -135,7 +155,7 @@ export default function NewListingScreen() {
     }
   }
 
-  async function submit() {
+  async function submit(asDraft = savedAsDraft) {
     setBusy(true);
     setError('');
     let id = listingId;
@@ -150,6 +170,8 @@ export default function NewListingScreen() {
         fd.append('show_address', form.showAddress ? 'true' : 'false');
         fd.append('suburb', form.suburb.trim());
         fd.append('state', form.state);
+        fd.append('contract_ready', form.state === 'NSW' && form.contractReady ? 'true' : 'false');
+        if (asDraft) fd.append('save_as_draft', 'true');
         fd.append('postcode', form.postcode.trim());
         if (!noRooms) {
           fd.append('beds', String(form.beds));
@@ -173,6 +195,7 @@ export default function NewListingScreen() {
         const created = await api.sell.create(fd);
         id = created.id;
         setListingId(id);
+        setSavedAsDraft(created.status === 'draft');
       }
       if (video) {
         setProgress('Preparing video upload…');
@@ -184,7 +207,7 @@ export default function NewListingScreen() {
       setFinished(true);
     } catch (e) {
       const msg = (e as Error).message;
-      setError(id ? `Your listing is live, but the video upload didn’t finish (${msg}). Tap “Try video again”.` : msg);
+      setError(id ? `Your listing is saved, but the video upload didn’t finish (${msg}). Tap “Try video again”.` : msg);
     } finally {
       setBusy(false);
       setProgress('');
@@ -194,11 +217,11 @@ export default function NewListingScreen() {
   if (finished) {
     return (
       <View style={[styles.done, { paddingBottom: insets.bottom + 20 }]}>
-        <Stack.Screen options={{ title: 'Listing live' }} />
+        <Stack.Screen options={{ title: savedAsDraft ? 'Draft saved' : 'Listing live' }} />
         <Icon name="check" size={52} color={colors.brand} />
-        <Text style={styles.h1}>Your home is live</Text>
+        <Text style={styles.h1}>{savedAsDraft ? 'Your draft is saved' : 'Your home is live'}</Text>
         <Text style={styles.text}>
-          Buyers can now find it on Houzeey.{form.solicitor_choice === 'later' ? ' Remember to add your solicitor or conveyancer before you accept an offer.' : ''}
+          {savedAsDraft ? 'Only you can see it. It isn’t shown to buyers, posted or emailed until you put it on the market from the Sell tab.' : 'Buyers can now find it on Houzeey.'}{!savedAsDraft && form.solicitor_choice === 'later' ? ' Remember to add your solicitor or conveyancer before you accept an offer.' : ''}
           {video ? ' Your video tour is being prepared and will appear shortly.' : ''}
         </Text>
         <View style={{ alignSelf: 'stretch' }}><Button title="Done" onPress={() => router.back()} /></View>
@@ -232,6 +255,7 @@ export default function NewListingScreen() {
               </View>
             </View>
             <Chips label="State" options={STATES.map(s => ({ value: s, label: s }))} value={form.state} onChange={v => set('state', v)} />
+            {stateNote}
             <Chips label="Property type" options={TYPES.map(t => ({ value: t, label: typeLabel(t) }))} value={form.propertyType} onChange={v => set('propertyType', v)} />
             <View style={styles.counters}>
               {!noRooms && <Counter label="Beds" value={form.beds} onChange={n => set('beds', n)} />}
@@ -311,7 +335,7 @@ export default function NewListingScreen() {
 
         {step === 3 && (
           <>
-            <Text style={styles.text}>You don’t need a solicitor or conveyancer to list. You do need one before you accept an offer, because the agreed deal goes to them to prepare the contract.</Text>
+            <Text style={styles.text}>You don’t need a solicitor or conveyancer to list, except in NSW, where your contract of sale must be ready before you advertise. You do need one before you accept an offer, because the agreed deal goes to them to prepare the contract.</Text>
             <Chips options={[{ value: 'now', label: 'Add now' }, { value: 'list', label: 'Choose from our list' }, { value: 'later', label: 'Add later' }] as const}
               value={form.solicitor_choice} onChange={v => set('solicitor_choice', v)} />
             {form.solicitor_choice === 'now' && (
@@ -366,6 +390,8 @@ export default function NewListingScreen() {
                 {photos.length} photo{photos.length === 1 ? '' : 's'}{video ? ' · video tour' : ''} · solicitor: {form.solicitor_choice === 'now' ? form.solicitor_name || 'added' : form.solicitor_choice === 'list' ? 'from our list' : 'adding later'}
               </Text>
             </View>
+            {!publishable && stateNote}
+            {!publishable && <Text style={styles.text}>Your listing will be saved as a private draft. Only you can see it until it can be published.</Text>}
             <View style={styles.confirm}>
               <Switch value={form.confirm} onValueChange={v => set('confirm', v)} trackColor={{ true: colors.brand }} />
               <Text style={styles.confirmText}>I own this property or am authorised to sell it, and the details are accurate.</Text>
@@ -381,10 +407,13 @@ export default function NewListingScreen() {
         {step > 0 && !listingId && (
           <View style={{ flex: 1 }}><Button title="Back" variant="outline" onPress={() => { setError(''); setStep(s => s - 1); }} disabled={busy} /></View>
         )}
+        {step === STEPS.length - 1 && publishable && !listingId && (
+          <View style={{ flex: 1 }}><Button title="Save draft" variant="outline" onPress={() => next(true)} disabled={busy} /></View>
+        )}
         <View style={{ flex: 2 }}>
           <Button
-            title={listingId ? 'Try video again' : step === STEPS.length - 1 ? 'Publish my listing' : 'Continue'}
-            onPress={listingId ? submit : next}
+            title={listingId ? 'Try video again' : step === STEPS.length - 1 ? (publishable ? 'Publish my listing' : 'Save as draft') : 'Continue'}
+            onPress={listingId ? () => submit() : () => next()}
             loading={busy}
           />
         </View>
@@ -432,6 +461,8 @@ const styles = StyleSheet.create({
   reviewTitle: { fontSize: 16, color: colors.ink, fontWeight: '600' },
   confirm: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   confirmText: { flex: 1, fontSize: 14.5, color: colors.ink, lineHeight: 20 },
+  note: { backgroundColor: '#fff7e6', borderRadius: radius.md, padding: 12, gap: 10 },
+  noteText: { fontSize: 14.5, color: '#5c3b00', lineHeight: 20 },
   progressText: { fontSize: 14.5, color: colors.brand, fontWeight: '700', textAlign: 'center' },
   footer: { flexDirection: 'row', gap: 10, paddingHorizontal: 18, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.bg },
   done: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 14, backgroundColor: colors.bg },

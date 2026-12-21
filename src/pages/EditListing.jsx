@@ -4,6 +4,7 @@ import { api } from '../api'
 import { getSession } from '../auth'
 import FriendlyNotFound from '../components/FriendlyNotFound'
 import './EditListing.css'
+import { canPublish, COMING_SOON_TEXT, COMING_SOON_TITLE, NSW_CONTRACT_NOTICE, NSW_CONTRACT_TICK, PUBLISH_STATES } from '../publishRules'
 
 export default function EditListing() {
   const { id } = useParams()
@@ -35,6 +36,8 @@ export default function EditListing() {
         price_max: l.price_max ?? '',
         status: l.status || 'active',
         show_address: Boolean(l.show_address),
+        contract_ready: Boolean(l.contract_ready),
+        review_only: Boolean(l.review_only),
       })
       setLoading(false)
     }).catch(() => setLoading(false))
@@ -69,6 +72,7 @@ export default function EditListing() {
         price_max: form.price_max || null,
         status: form.status,
         show_address: form.show_address,
+        contract_ready: form.state === 'NSW' ? form.contract_ready : undefined,
       }
       await api.listings.update(id, payload)
       setSuccess(true)
@@ -101,7 +105,8 @@ export default function EditListing() {
                   Listing status
                   <select name="status" value={form.status} onChange={handleChange}>
                     {['pending_review', 'needs_changes'].includes(form.status) && <option value={form.status}>Not live yet</option>}
-                    <option value="active">Active</option>
+                    <option value="draft">Draft (private, only you can see it)</option>
+                    <option value="active" disabled={!canPublish(form.state, form.contract_ready) || form.review_only}>Active (live)</option>
                     <option value="under_offer">Under Offer</option>
                     <option value="sold">Sold</option>
                     <option value="withdrawn">Withdrawn</option>
@@ -151,6 +156,18 @@ export default function EditListing() {
                   <input type="text" name="postcode" value={form.postcode} onChange={handleChange} maxLength={4} />
                 </label>
               </div>
+              {form.state === 'NSW' && (
+                <div className="state-note" role="note">
+                  <p>{NSW_CONTRACT_NOTICE}</p>
+                  <label className="check-line" style={{ display: 'flex', gap: 8, fontWeight: 600 }}>
+                    <input type="checkbox" name="contract_ready" checked={form.contract_ready} onChange={handleChange} style={{ width: 'auto', marginTop: 4 }} />
+                    <span>{NSW_CONTRACT_TICK}</span>
+                  </label>
+                </div>
+              )}
+              {!PUBLISH_STATES.includes(form.state) && (
+                <div className="state-note" role="note"><p><strong>{COMING_SOON_TITLE}.</strong> {COMING_SOON_TEXT}</p></div>
+              )}
             </div>
 
             {/* Details */}

@@ -18,6 +18,7 @@ import settlementRoutes from './routes/settlement.js'
 import adminRoutes from './routes/admin.js'
 import marketingRoutes from './routes/marketing.js'
 import notificationRoutes from './routes/notifications.js'
+import safetyRoutes from './routes/safety.js'
 import supportRoutes from './routes/support.js'
 import solicitorReviewRoutes from './routes/solicitorReviews.js'
 import solicitorRoutes from './routes/solicitors.js'
@@ -481,6 +482,7 @@ app.use('/api/settlement', settlementRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/marketing', marketingRoutes)
 app.use('/api/notifications', notificationRoutes)
+app.use('/api/safety', safetyRoutes)
 app.use('/api/support', supportRoutes)
 app.use('/api/solicitor-reviews', solicitorReviewRoutes)
 app.use('/api/solicitors', solicitorRoutes)

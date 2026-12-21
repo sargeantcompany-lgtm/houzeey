@@ -41,7 +41,7 @@ export default function AccountScreen() {
     if (!password) return setError('Enter your password to confirm.');
     Alert.alert(
       'Delete your account?',
-      'Your account, listings, saved homes and messages will be removed. This can’t be undone.',
+      'Your account, listings, saved homes and messages are deleted straight away, and you’re signed out on every device. Records of offers or settlements already under way are kept for the other party, without your name, email or phone. This can’t be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -103,6 +103,7 @@ export default function AccountScreen() {
               <Row icon="comment" label="Messages" onPress={() => router.push('/messages' as Href)} />
               <Row icon="doc" label="Offers" onPress={() => router.push('/offers' as Href)} />
               <Row icon="bookmark" label="Saved homes" onPress={() => router.navigate('/saved')} />
+              <Row icon="lock" label="Blocked people" onPress={() => router.push('/blocked' as Href)} />
             </View>
             {legal}
             <View style={styles.group}>

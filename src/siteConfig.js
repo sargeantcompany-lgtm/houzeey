@@ -9,3 +9,8 @@ export const LEGAL_ENTITY = 'Houzeey'
 export const LEGAL_UPDATED = '21 December 2026'
 
 export const SUPPORT_EMAIL = 'hello@houzeey.com'
+
+// Houzeey's social media pages. Owners tag these when they share their listing.
+export const INSTAGRAM_HANDLE = '@houzeey.au'
+export const INSTAGRAM_URL = 'https://www.instagram.com/houzeey.au/'
+export const FACEBOOK_URL = 'https://www.facebook.com/houzeeyapp'

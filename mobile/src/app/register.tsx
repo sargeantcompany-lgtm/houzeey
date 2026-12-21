@@ -1,8 +1,10 @@
 import { Link } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, ErrorText, Field } from '@/components/Form';
+import { SITE_URL } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { colors, radius } from '@/lib/theme';
 import { authStyles as shared } from '@/components/authStyles';
@@ -53,7 +55,10 @@ export default function RegisterScreen() {
         <Field label="Password (8+ characters)" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" textContentType="newPassword" />
         <Button title="Create account" onPress={submit} loading={busy} />
         <Text style={styles.legal}>
-          By creating an account you agree to the Houzeey Terms of Service and Privacy Policy.
+          By creating an account you agree to the Houzeey{' '}
+          <Text style={styles.legalLink} accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/terms`)}>Terms of Service</Text> and{' '}
+          <Text style={styles.legalLink} accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/privacy`)}>Privacy Policy</Text>.
+          Houzeey has no tolerance for abusive or objectionable content. You can report or block anyone in the app.
         </Text>
         <View style={shared.row}>
           <Text style={shared.sub}>Already have an account? </Text>
@@ -69,5 +74,6 @@ const styles = StyleSheet.create({
   role: { flex: 1, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 14, alignItems: 'center' },
   roleOn: { borderColor: colors.brand, backgroundColor: colors.brandSoft },
   roleTitle: { fontWeight: '700', color: colors.ink, fontSize: 15 },
-  legal: { fontSize: 12.5, color: colors.muted, textAlign: 'center' },
+  legal: { fontSize: 12.5, color: colors.muted, textAlign: 'center', lineHeight: 18 },
+  legalLink: { color: colors.brand, fontWeight: '600', textDecorationLine: 'underline' },
 });

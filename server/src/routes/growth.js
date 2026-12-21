@@ -53,7 +53,7 @@ async function shareSummary(l) {
   return {
     code: l.code,
     public_url: publicUrl(l),
-    share_text: `I'm selling my home privately on Houzeey: ${homeLine(l)}. ${priceLine(l)}. See the video tour and register your interest: ${publicUrl(l)} @houzeey ${l.code}`,
+    share_text: `I'm selling my home privately on Houzeey: ${homeLine(l)}. ${priceLine(l)}. See the video tour and register your interest: ${publicUrl(l)} @houzeey.au ${l.code}`,
     approved,
     shares: shares.rows,
     unlocks: unlocks.rows,

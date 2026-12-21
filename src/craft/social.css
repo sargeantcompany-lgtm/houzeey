@@ -267,6 +267,11 @@ a.pill.is-offer { text-decoration: none; }
 .how-negotiate ol { margin: 0 0 16px; padding-left: 20px; display: grid; gap: 6px; }
 .how-negotiate .row-actions { align-items: center; }
 .how-negotiate .muted { font-size: 14px; }
+/* State rules on the sell form and My listings (NSW contract, coming soon). */
+.state-note { background: #fff7e6; border: 1px solid #f3d9a4; color: #5c3b00; border-radius: var(--radius); padding: 14px 16px; margin: 18px 0; }
+.state-note p { margin: 0; }
+.state-note .check-line { margin: 12px 0 0; color: var(--ink, #1d2b2f); font-weight: 600; }
+.contract-note { background: var(--brand-soft, #e7f1f2); border-radius: var(--radius); padding: 12px 14px; margin: 12px 0; }
 .video-callout { background: #fde8ec; border: 1px solid #f6c4cf; color: #7d0f2a; border-radius: var(--radius); padding: 14px 16px; margin: 0 0 24px; }
 .stepper li.is-highlight { box-shadow: inset 0 0 0 2px #e31a47; color: #b0123a; }
 

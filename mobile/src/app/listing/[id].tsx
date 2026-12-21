@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Form';
 import { Icon, type IconName } from '@/components/Icon';
 import { ListingImage } from '@/components/ListingImage';
+import { ReportSheet, type ReportTarget } from '@/components/ReportSheet';
 import { WatchedVideo } from '@/components/WatchedVideo';
 import { api, SITE_URL, type Comment, type ListingDetail } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -39,6 +40,7 @@ export default function ListingScreen() {
   const [page, setPage] = useState(0);
   const [draft, setDraft] = useState('');
   const [posting, setPosting] = useState(false);
+  const [report, setReport] = useState<ReportTarget | null>(null);
 
   // Reloaded each time the screen shows, so interest, offers and inspections are up to date after the other screens.
   const loadListing = useCallback(() => { api.listing(id).then(setListing).catch(e => setError(e.message)); }, [id]);
@@ -82,6 +84,28 @@ export default function ListingScreen() {
   async function withdrawInterest() {
     if (!(await confirmAction('Withdraw your interest?', 'The owner will no longer see you as an interested buyer.', 'Withdraw', true))) return;
     api.interest.withdraw(id).then(loadListing).catch(e => Alert.alert('Could not withdraw', e.message));
+  }
+
+  function blockPerson(userId: string, name: string) {
+    requireLogin(async () => {
+      if (!(await confirmAction(`Block ${name}?`, 'You won’t be able to message each other, and you won’t see their comments. You can unblock them from Account.', 'Block', true))) return;
+      try {
+        await api.safety.block(userId);
+        setComments(list => list.filter(c => c.user_id !== userId));
+        Alert.alert('Blocked', `You’ve blocked ${name}.`);
+      } catch (e) {
+        Alert.alert('Could not block', (e as Error).message);
+      }
+    });
+  }
+
+  function commentOptions(c: Comment) {
+    if (!c.user_id || c.user_id === user?.id) return;
+    Alert.alert(c.name, undefined, [
+      { text: 'Report comment', onPress: () => requireLogin(() => setReport({ kind: 'comment', id: c.id, label: 'comment' })) },
+      { text: `Block ${c.name}`, style: 'destructive', onPress: () => blockPerson(c.user_id!, c.name) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   }
 
   function postComment() {
@@ -133,6 +157,9 @@ export default function ListingScreen() {
           </View>
           <Text style={styles.price}>{priceText(listing)}</Text>
           <Text style={styles.address}>{fullAddress(listing)}</Text>
+          {listing.state === 'NSW' && ['active', 'under_offer'].includes(listing.status) && (
+            <View style={styles.contract}><Text style={styles.contractText}><Text style={{ fontWeight: '700' }}>Contract of sale available.</Text> Message the owner to ask for a copy.</Text></View>
+          )}
 
           <View style={styles.facts}>
             {!!listing.beds && <Fact icon="bed" value={String(listing.beds)} label="Beds" />}
@@ -166,10 +193,23 @@ export default function ListingScreen() {
               {listing.seller_verified && <Text style={styles.sellerNote}>Owner’s ID verified</Text>}
             </View>
           </View>
+          {!isOwner && (
+            <View style={styles.safetyRow}>
+              <Pressable hitSlop={8} accessibilityRole="button" onPress={() => requireLogin(() => setReport({ kind: 'listing', id: listing.id, label: 'this listing' }))}>
+                <Text style={styles.safetyLink}>Report this listing</Text>
+              </Pressable>
+              <Text style={styles.muted}>·</Text>
+              <Pressable hitSlop={8} accessibilityRole="button" onPress={() => blockPerson(listing.user_id, listing.seller_name)}>
+                <Text style={styles.safetyLink}>Block owner</Text>
+              </Pressable>
+            </View>
+          )}
 
           {isOwner ? (
             <View style={styles.actions}>
               <Text style={styles.actionsTitle}>This is your listing</Text>
+              {listing.review_only && <Text style={styles.actionNote}>Test home for Apple App Review. It isn’t a real property and can never be published.</Text>}
+              {listing.status === 'draft' && !listing.review_only && <Text style={styles.actionNote}>This is a private draft. Only you can see it. Buyers can’t see it until you put it on the market from the Sell tab.</Text>}
               <Button title="Offers on this home" onPress={() => go('/offers?tab=selling')} />
               <Button title="Inspection requests" variant="outline" onPress={() => go(`/inspect/${listing.id}`)} />
               <Button title="Messages" variant="outline" onPress={() => go('/messages')} />
@@ -223,11 +263,13 @@ export default function ListingScreen() {
           <Text style={styles.h3}>Comments{comments.length ? ` (${comments.length})` : ''}</Text>
           {comments.length === 0 && <Text style={styles.muted}>No comments yet. Ask the owner a question.</Text>}
           {comments.map(c => (
-            <View key={c.id} style={styles.comment}>
+            <Pressable key={c.id} style={styles.comment} onLongPress={() => commentOptions(c)} delayLongPress={350}
+              accessibilityHint={c.user_id && c.user_id !== user?.id ? 'Press and hold to report the comment or block the person' : undefined}>
               <Text style={styles.commentText}><Text style={{ fontWeight: '700' }}>{c.name} </Text>{c.body}</Text>
               <Text style={styles.commentTime}>{timeAgo(c.created_at, true)}</Text>
-            </View>
+            </Pressable>
           ))}
+          {comments.some(c => c.user_id && c.user_id !== user?.id) && <Text style={styles.commentTime}>Press and hold a comment to report it or block the person.</Text>}
           <View style={styles.composer}>
             <TextInput accessibilityLabel="Add a comment"
               style={styles.composerInput}
@@ -255,6 +297,7 @@ export default function ListingScreen() {
           <Text style={[styles.saveText, saved && { color: colors.white }]}>{saved ? 'Saved' : 'Save'}</Text>
         </Pressable>
       </View>
+      <ReportSheet target={report} onClose={() => setReport(null)} />
     </KeyboardAvoidingView>
   );
 }
@@ -289,6 +332,10 @@ const styles = StyleSheet.create({
   sellerName: { fontSize: 16, fontWeight: '700', color: colors.ink },
   sellerNote: { fontSize: 12.5, color: colors.brand, marginTop: 2 },
   muted: { color: colors.muted, fontSize: 14.5 },
+  contract: { backgroundColor: colors.brandSoft, borderRadius: radius.md, padding: 12, marginTop: 10 },
+  contractText: { fontSize: 14.5, color: colors.ink, lineHeight: 20 },
+  safetyRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10 },
+  safetyLink: { color: colors.muted, fontSize: 13.5, fontWeight: '600', textDecorationLine: 'underline' },
   actions: { gap: 10, marginTop: 18 },
   actionsTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
   actionNote: { fontSize: 13, color: colors.muted, lineHeight: 18 },

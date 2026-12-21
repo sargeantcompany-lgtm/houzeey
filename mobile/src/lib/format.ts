@@ -23,6 +23,7 @@ export const fullAddress = (l: Pick<Listing, 'address' | 'suburb' | 'state' | 'p
 export function statusLabel(status: string) {
   if (status === 'sold') return 'Sold';
   if (status === 'under_offer') return 'Under offer';
+  if (status === 'draft') return 'Draft (only you can see it)';
   return 'Private sale';
 }
 

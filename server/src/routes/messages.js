@@ -4,6 +4,9 @@ import { notify, notifyAndEmail } from '../notify.js'
 import { escapeHtml, sendEmail, siteUrl } from '../email.js'
 import { requireAuth } from '../middleware/auth.js'
 import { checkIds, isUuid } from '../middleware/ids.js'
+import { eitherBlocked } from './safety.js'
+
+const BLOCKED = 'You can’t message this person.'
 
 const router = Router()
 checkIds(router, 'id')
@@ -111,6 +114,7 @@ router.get('/', requireAuth, async (req, res) => {
       JOIN conversation_participants cp2 ON c.id = cp2.conversation_id AND cp2.user_id != $1
       JOIN users other_user ON cp2.user_id = other_user.id
       LEFT JOIN listings l ON c.listing_id = l.id
+      WHERE NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $1 AND b.blocked_id = other_user.id)
       ORDER BY c.updated_at DESC
     `, [req.user.id])
 
@@ -134,6 +138,7 @@ router.post('/', requireAuth, async (req, res) => {
   if (recipient_id === req.user.id) {
     return res.status(400).json({ error: 'Cannot message yourself' })
   }
+  if (await eitherBlocked(req.user.id, recipient_id)) return res.status(403).json({ error: BLOCKED, code: 'blocked' })
 
   const client = await pool.connect()
   try {
@@ -227,6 +232,11 @@ router.post('/:id/messages', requireAuth, async (req, res) => {
       [req.params.id, req.user.id]
     )
     if (check.rows.length === 0) return res.status(403).json({ error: 'Not a participant' })
+    const other = await pool.query(
+      'SELECT user_id FROM conversation_participants WHERE conversation_id = $1 AND user_id <> $2', [req.params.id, req.user.id])
+    for (const o of other.rows) {
+      if (await eitherBlocked(req.user.id, o.user_id)) return res.status(403).json({ error: BLOCKED, code: 'blocked' })
+    }
 
     const result = await pool.query(
       'INSERT INTO messages (conversation_id, sender_id, content) VALUES ($1, $2, $3) RETURNING *',

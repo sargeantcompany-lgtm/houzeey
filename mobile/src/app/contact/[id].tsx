@@ -28,7 +28,7 @@ export default function ContactOwnerScreen() {
     setError('');
     try {
       const r = await api.startConversation(listing.id, listing.user_id, body);
-      router.replace({ pathname: '/messages/[id]', params: { id: r.conversation_id, name: listing.seller_name, home: listing.title } } as unknown as Href);
+      router.replace({ pathname: '/messages/[id]', params: { id: r.conversation_id, name: listing.seller_name, home: listing.title, other: listing.user_id } } as unknown as Href);
     } catch (e) {
       setError((e as Error).message);
       setSending(false);

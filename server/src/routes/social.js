@@ -61,9 +61,11 @@ router.get('/feed', optionalAuth, async (req, res) => {
         (SELECT COUNT(*)::int FROM listing_comments WHERE listing_id = l.id) AS comment_count,
         COALESCE((
           SELECT json_agg(c ORDER BY c.created_at) FROM (
-            SELECT lc.id, lc.body, lc.created_at, cu.name
+            SELECT lc.id, lc.body, lc.created_at, cu.name, lc.user_id
             FROM listing_comments lc JOIN users cu ON cu.id = lc.user_id
-            WHERE lc.listing_id = l.id ORDER BY lc.created_at DESC LIMIT 2
+            WHERE lc.listing_id = l.id
+              AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $1 AND b.blocked_id = lc.user_id)
+            ORDER BY lc.created_at DESC LIMIT 2
           ) c
         ), '[]') AS recent_comments
       FROM listings l
@@ -159,10 +161,12 @@ router.get('/listings/:id/comments', optionalAuth, async (req, res) => {
   try {
     if (!(await assertVisible(req.params.id, req.user?.id))) return res.status(404).json({ error: 'Listing not found' })
     const result = await pool.query(`
-      SELECT lc.id, lc.body, lc.created_at, u.name
+      SELECT lc.id, lc.body, lc.created_at, u.name, lc.user_id
       FROM listing_comments lc JOIN users u ON u.id = lc.user_id
-      WHERE lc.listing_id = $1 ORDER BY lc.created_at ASC LIMIT 200
-    `, [req.params.id])
+      WHERE lc.listing_id = $1
+        AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $2 AND b.blocked_id = lc.user_id)
+      ORDER BY lc.created_at ASC LIMIT 200
+    `, [req.params.id, req.user?.id || null])
     res.json(result.rows)
   } catch (error) {
     console.error(error)

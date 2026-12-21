@@ -240,6 +240,7 @@ ${video ? `<h2>Video tour</h2><video controls playsinline preload="none" poster=
 <h2>About this home</h2>${paragraphs(l.description) || '<p>The owner has not added a description yet.</p>'}
 ${features.length ? `<h2>Features</h2><ul class="features">${features.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
 </div><aside><div class="card">
+${live && l.state === 'NSW' ? '<p class="note"><strong>Contract of sale available.</strong> Message the owner to ask for a copy.</p>' : ''}
 ${live ? `<h2>Interested in this home?</h2><p>Watch the video tour, then register your interest. The owner sees your buyer profile and can invite you to inspect.</p>
 <a class="cta" href="${esc(interestUrl)}">Register your interest</a>
 <p class="note">You'll sign in or create a Houzeey account first.</p>` : `<h2>This home has sold</h2><p><a href="${site}/buy">See homes for sale</a></p>`}

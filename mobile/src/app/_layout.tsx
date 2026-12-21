@@ -27,6 +27,7 @@ function RootStack() {
       <Stack.Screen name="listing/[id]" options={{ title: '' }} />
       <Stack.Screen name="live/[id]" options={{ title: 'Live open home' }} />
       <Stack.Screen name="offers" options={{ title: 'Offers' }} />
+      <Stack.Screen name="blocked" options={{ title: 'Blocked people' }} />
       <Stack.Screen name="messages/index" options={{ title: 'Messages' }} />
       <Stack.Screen name="messages/[id]" options={{ title: 'Messages' }} />
       <Stack.Screen name="inspect/[id]" options={{ title: 'Inspections' }} />

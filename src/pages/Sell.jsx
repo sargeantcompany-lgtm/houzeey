@@ -6,6 +6,7 @@ import { ListingCard, typeLabel } from '../craft/ui'
 import SolicitorPicker from '../components/SolicitorPicker'
 import { EMPTY_SOLICITOR, solicitorPayload, solicitorProblems } from '../solicitorForm'
 import HowItWorksVideo from '../components/HowItWorksVideo'
+import { canPublish, COMING_SOON_TEXT, COMING_SOON_TITLE, NSW_CONTRACT_NOTICE, NSW_CONTRACT_TICK, PUBLISH_STATES } from '../publishRules'
 
 const STEPS = ['Address & details', 'Photos & video', 'Price', 'Your solicitor', 'Review']
 const STATES = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT']
@@ -23,6 +24,23 @@ const STEP_FIELDS = [
   ['confirm'],
 ]
 
+// What an owner in this state needs to know before publishing: the NSW contract rule, or
+// "coming soon" for states Houzeey doesn't publish in yet.
+function StateNote({ state, contractReady, onTick }) {
+  if (state === 'NSW') {
+    return (
+      <div className="state-note" role="note">
+        <p>{NSW_CONTRACT_NOTICE}</p>
+        <label className="check-line"><input type="checkbox" name="contractReady" checked={contractReady} onChange={onTick} /> {NSW_CONTRACT_TICK}</label>
+      </div>
+    )
+  }
+  if (!PUBLISH_STATES.includes(state)) {
+    return <div className="state-note" role="note"><p><strong>{COMING_SOON_TITLE}.</strong> {COMING_SOON_TEXT}</p></div>
+  }
+  return null
+}
+
 export default function Sell() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -31,11 +49,12 @@ export default function Sell() {
   const [photos, setPhotos] = useState([])
   const [video, setVideo] = useState(null)
   const [createdListingId, setCreatedListingId] = useState(null)
+  const [savedAsDraft, setSavedAsDraft] = useState(false)
   const [form, setForm] = useState({
     address: '', suburb: '', state: 'NSW', postcode: '', propertyType: 'house',
     beds: '3', baths: '2', cars: '1', size: '', headline: '', description: '',
     price: '', priceMax: '', priceDisplay: 'exact', features: [], showAddress: false,
-    confirm: false,
+    confirm: false, contractReady: false,
   })
   const [solicitor, setSolicitor] = useState(EMPTY_SOLICITOR)
   const [submitting, setSubmitting] = useState(false)
@@ -109,13 +128,15 @@ export default function Sell() {
     return found
   }
 
-  function goNext() {
+  const publishable = canPublish(form.state, form.contractReady)
+
+  function goNext(asDraft = false) {
     const found = validate()
     setFieldErrors(found)
     if (Object.keys(found).length) { setError('Please fix the details marked above.'); return }
     setError('')
     if (step < STEPS.length - 1) { setStep(s => s + 1); window.scrollTo(0, 0); return }
-    submit()
+    submit(asDraft || !publishable)
   }
 
   // Puts the server's problems beside the right inputs and opens the first step that has one.
@@ -130,9 +151,10 @@ export default function Sell() {
     return true
   }
 
-  async function submit() {
+  async function submit(asDraft) {
     setSubmitting(true); setError('')
     let listingCreated = Boolean(createdListingId)
+    let draft = asDraft
     try {
       let listingId = createdListingId
       if (!listingId) {
@@ -144,6 +166,8 @@ export default function Sell() {
         fd.append('show_address', form.showAddress ? 'true' : 'false')
         fd.append('suburb', form.suburb.trim())
         fd.append('state', form.state)
+        fd.append('contract_ready', form.state === 'NSW' && form.contractReady ? 'true' : 'false')
+        if (asDraft) fd.append('save_as_draft', 'true')
         fd.append('postcode', form.postcode.trim())
         if (form.beds !== '') fd.append('beds', form.beds)
         if (form.baths !== '') fd.append('baths', form.baths)
@@ -159,6 +183,8 @@ export default function Sell() {
         setUploadMessage('Sending your listing…')
         const listing = await api.listings.create(fd)
         listingId = listing.id
+        draft = listing.status === 'draft'
+        setSavedAsDraft(draft)
         listingCreated = true
         setCreatedListingId(listingId)
       }
@@ -172,13 +198,13 @@ export default function Sell() {
         setUploadMessage('Starting video processing…')
         await api.videos.completeUpload(upload.videoId)
       }
-      navigate('/my-listings', { state: { listingSubmitted: true } })
+      navigate('/my-listings', { state: { listingSubmitted: true, draft: draft || savedAsDraft } })
     } catch (err) {
       setSubmitting(false)
       setUploadMessage('')
       if (!listingCreated && showServerErrors(err.fields || {})) return
       setError(listingCreated
-        ? `Your listing is live, but the video upload didn't finish (${err.message}). Choose "Retry video upload".`
+        ? `Your listing is ${savedAsDraft || draft ? 'saved as a draft' : 'live'}, but the video upload didn't finish (${err.message}). Choose "Retry video upload".`
         : err.message || 'Could not submit your listing. Please try again.')
     }
   }
@@ -238,6 +264,7 @@ export default function Sell() {
                   <label className="field"><span>Car spaces</span><input name="cars" {...invalid('cars')} type="number" min="0" max="20" value={form.cars} onChange={set} />{problem('cars')}</label>
                   <label className="field"><span>Land size (m²)</span><input name="size" {...invalid('size')} type="number" min="0" inputMode="numeric" value={form.size} onChange={set} />{problem('size')}</label>
                 </div>
+                <StateNote state={form.state} contractReady={form.contractReady} onTick={set} />
                 <fieldset className="checks checks-grid">
                   <legend>Features</legend>
                   {FEATURES.map(f => <label key={f}><input type="checkbox" checked={form.features.includes(f)} onChange={() => toggleFeature(f)} /> {f}</label>)}
@@ -314,7 +341,7 @@ export default function Sell() {
             {step === 3 && (
               <fieldset className="step">
                 <legend>Your solicitor or conveyancer</legend>
-                <p className="muted">You don&apos;t need one to list. You do need one before you accept an offer, because the agreed deal goes to your solicitor to prepare the contract.</p>
+                <p className="muted">You don&apos;t need one to list, except in NSW, where your contract of sale must be ready before you advertise. You do need one before you accept an offer, because the agreed deal goes to your solicitor to prepare the contract.</p>
                 <SolicitorPicker value={solicitor} state={form.state} errors={fieldErrors}
                   onChange={next => { setSolicitor(next); setFieldErrors({}) }} />
               </fieldset>
@@ -329,6 +356,8 @@ export default function Sell() {
                   {priceLine} · {photos.length} photo{photos.length === 1 ? '' : 's'}{video ? ' · video tour' : ''}{form.features.length ? ` · ${form.features.length} features` : ''}<br />
                   Solicitor: {solicitor.choice === 'now' ? [solicitor.name, solicitor.firm].filter(Boolean).join(' · ') : solicitor.choice === 'list' ? 'chosen from our list' : 'adding later'}
                 </p>
+                {!publishable && <StateNote state={form.state} contractReady={form.contractReady} onTick={set} />}
+                {!publishable && <p className="muted">Your listing will be saved as a private draft. Only you can see it until it can be published.</p>}
                 <label className="check-line"><input type="checkbox" name="confirm" checked={form.confirm} onChange={set} /> I own this property (or am authorised to sell it) and the details are accurate.</label>
                 {problem('confirm')}
                 {uploadMessage && <p className="offer-hint" role="status" aria-live="polite">{uploadMessage}{uploadMessage === 'Uploading video…' ? ` ${uploadProgress}%` : ''}</p>}
@@ -338,10 +367,13 @@ export default function Sell() {
             {error && <p className="form-error" role="alert">{error}</p>}
             <div className="step-nav">
               {step > 0 && <button type="button" className="btn btn-outline" onClick={() => { setError(''); setFieldErrors({}); setStep(s => s - 1) }} disabled={submitting || Boolean(createdListingId)}>Back</button>}
+              {step === STEPS.length - 1 && publishable && !createdListingId && (
+                <button type="button" className="btn btn-outline" onClick={() => goNext(true)} disabled={submitting}>Save as draft</button>
+              )}
               <button type="submit" className="btn btn-primary" disabled={submitting}>
                 {submitting ? (uploadMessage === 'Uploading video…' ? `Uploading video… ${uploadProgress}%` : uploadMessage || 'Sending…')
                   : createdListingId ? 'Retry video upload'
-                    : step === STEPS.length - 1 ? 'Publish my listing' : 'Continue'}
+                    : step === STEPS.length - 1 ? (publishable ? 'Publish my listing' : 'Save as draft') : 'Continue'}
               </button>
             </div>
           </form>
