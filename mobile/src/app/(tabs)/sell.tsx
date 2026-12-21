@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Form';
+import { HowItWorksVideo } from '@/components/HowItWorksVideo';
 import { Icon } from '@/components/Icon';
 import { ListingImage } from '@/components/ListingImage';
 import { api, type IdentityCheck, type MyListing } from '@/lib/api';
@@ -58,6 +59,7 @@ export default function SellScreen() {
     return (
       <ScrollView style={styles.screen} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 40 }}>
         {header}
+        <HowItWorksVideo />
         <Steps />
         <View style={styles.pad}><Button title="Log in to start" onPress={() => router.push('/login')} /></View>
       </ScrollView>
@@ -126,8 +128,11 @@ export default function SellScreen() {
             );
           })}
         </>
-      ) : verified ? null : (
-        <Steps />
+      ) : (
+        <>
+          <HowItWorksVideo />
+          {verified ? null : <Steps />}
+        </>
       )}
     </ScrollView>
   );
