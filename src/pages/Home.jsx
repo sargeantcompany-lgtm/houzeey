@@ -4,6 +4,7 @@ import { api } from '../api'
 import { getSession } from '../auth'
 import Post from '../craft/Post'
 import { Avatar, HouseArt, Icon, STATES, hueFor, listingImages, money, priceText, timeAgo, useSaved } from '../craft/ui'
+import HowItWorksVideo from '../components/HowItWorksVideo'
 
 function StoryViewer({ stories, start, onClose }) {
   const [index, setIndex] = useState(start)
@@ -137,6 +138,11 @@ export default function Home() {
           </Link>
         </div>
 
+        {/* Phones and tablets don't show the side column, so the video sits here for them. */}
+        <section className="hiw-mobile" aria-label="How Houzeey works">
+          <HowItWorksVideo className="is-small" />
+        </section>
+
         <div className="stories" aria-label="New listings">
           <Link className="story add-story" to="/sell"><span className="story-ring"><span className="story-pic plus">+</span></span><span className="story-label">Post yours</span></Link>
           {stories.map((l, i) => (
@@ -203,6 +209,7 @@ export default function Home() {
         </div>
         <div className="side-card">
           <h2>How it works</h2>
+          <HowItWorksVideo />
           <ol className="mini-steps">
             <li><b>Post</b> photos and a video tour of your home.</li>
             <li><b>Chat</b> with buyers and take offers in one place.</li>

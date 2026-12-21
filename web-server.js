@@ -198,12 +198,36 @@ function staticFile(req, res, pathname) {
   try { stat = fs.statSync(file) } catch { return false }
   if (!stat.isFile() || path.basename(file) === 'index.html') return false
   const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream'
+  if (type.startsWith('video/')) { sendVideo(req, res, file, stat.size, type); return true }
   const immutable = pathname.startsWith('/assets/')
   send(req, res, 200, {
     'Content-Type': type,
     'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
   }, fs.readFileSync(file), file)
   return true
+}
+
+// Videos are streamed, and sent in pieces when the browser asks (iPhones won't play them otherwise).
+function sendVideo(req, res, file, size, type) {
+  const headers = { ...SECURITY_HEADERS, 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400' }
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || '').trim())
+  let start = 0, end = size - 1, status = 200
+  if (m && (m[1] || m[2])) {
+    if (m[1]) { start = Number(m[1]); if (m[2]) end = Math.min(Number(m[2]), size - 1) }
+    else start = Math.max(0, size - Number(m[2]))
+    if (start > end || start >= size) {
+      res.writeHead(416, { ...headers, 'Content-Range': `bytes */${size}` })
+      return res.end()
+    }
+    status = 206
+    headers['Content-Range'] = `bytes ${start}-${end}/${size}`
+  }
+  headers['Content-Length'] = end - start + 1
+  res.writeHead(status, headers)
+  if (req.method === 'HEAD') return res.end()
+  const stream = fs.createReadStream(file, { start, end })
+  stream.on('error', () => res.destroy())
+  stream.pipe(res)
 }
 
 const server = http.createServer(async (req, res) => {

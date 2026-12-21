@@ -5,6 +5,7 @@ import { getVideoMimeType, MAX_VIDEO_UPLOAD_BYTES } from '../videoUpload'
 import { ListingCard, typeLabel } from '../craft/ui'
 import SolicitorPicker from '../components/SolicitorPicker'
 import { EMPTY_SOLICITOR, solicitorPayload, solicitorProblems } from '../solicitorForm'
+import HowItWorksVideo from '../components/HowItWorksVideo'
 
 const STEPS = ['Address & details', 'Photos & video', 'Price', 'Your solicitor', 'Review']
 const STATES = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT']
@@ -198,6 +199,7 @@ export default function Sell() {
 
       {checkingIdentity ? <div className="container" style={{ padding: '40px 24px' }}><p className="muted">Checking your account…</p></div> : !identityVerified ? (
         <div className="container" style={{ padding: '40px 24px 64px', maxWidth: 720 }}>
+          <HowItWorksVideo className="is-small" />
           <div className="how-negotiate">
             <h2>First, verify your identity</h2>
             <p>Every seller on Houzeey verifies their identity before listing. It only takes a few minutes and keeps buyers safe from fake listings.</p>

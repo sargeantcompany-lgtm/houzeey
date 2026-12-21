@@ -1,0 +1,8 @@
+.hiw-video { margin: 0 0 14px; }
+.hiw-video video { display: block; width: 100%; max-width: 320px; aspect-ratio: 9 / 16; margin: 0 auto; border-radius: 14px; background: #0f2a33; object-fit: cover; }
+.hiw-video figcaption { text-align: center; font-size: 13px; margin-top: 6px; }
+.hiw-video.is-small video { max-width: 220px; }
+
+/* Home page: the feed copy shows only when the side column is hidden (same breakpoint). */
+.hiw-mobile { display: none; }
+@media (max-width: 1023px) { .hiw-mobile { display: block; margin: 8px 0 20px; } }
