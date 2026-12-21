@@ -18,7 +18,11 @@ router.get('/stats', requireAuth, requireAdmin, async (req, res) => {
   try {
     const [users, listings, offers, reviews, contacts] = await Promise.all([
       pool.query('SELECT COUNT(*) FROM users'),
-      pool.query("SELECT COUNT(*) FROM listings l JOIN users u ON u.id = l.user_id WHERE l.status = 'active' AND l.type = 'sale' AND u.role <> 'buyer_agent' AND u.verified = TRUE"),
+      // Live = what the public site shows: active, a sale, and the owner is an ID-verified buyer or seller.
+      pool.query(`SELECT COUNT(*) FILTER (WHERE u.verified AND u.role IN ('buyer', 'seller')) AS live,
+          COUNT(*) FILTER (WHERE NOT (u.verified AND u.role IN ('buyer', 'seller'))) AS hidden
+        FROM listings l JOIN users u ON u.id = l.user_id
+        WHERE l.status = 'active' AND l.type = 'sale' AND u.role <> 'buyer_agent'`),
       pool.query('SELECT COUNT(*) FROM offers'),
       pool.query('SELECT COUNT(*) FROM reviews'),
       pool.query('SELECT COUNT(*) FROM contacts'),
@@ -32,14 +36,16 @@ router.get('/stats', requireAuth, requireAdmin, async (req, res) => {
       "SELECT COUNT(*) FROM offers WHERE status = 'pending'"
     )
     const noSolicitor = await pool.query(`
-      SELECT COUNT(*) FROM listings l
+      SELECT COUNT(*) FROM listings l JOIN users u ON u.id = l.user_id
       WHERE l.type = 'sale' AND l.status IN ('active', 'under_offer')
+        AND u.verified AND u.role IN ('buyer', 'seller')
         AND NOT EXISTS (SELECT 1 FROM listing_solicitors ls WHERE ls.listing_id = l.id)
     `)
 
     res.json({
       total_users: parseInt(users.rows[0].count),
-      active_listings: parseInt(listings.rows[0].count),
+      active_listings: parseInt(listings.rows[0].live),
+      hidden_active_listings: parseInt(listings.rows[0].hidden),
       total_offers: parseInt(offers.rows[0].count),
       total_reviews: parseInt(reviews.rows[0].count),
       total_contacts: parseInt(contacts.rows[0].count),
@@ -128,6 +134,7 @@ router.get('/listings', requireAuth, requireAdmin, async (req, res) => {
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
     const result = await pool.query(`
       SELECT l.*, u.name AS owner_name, u.email AS owner_email,
+        (u.verified AND u.role IN ('buyer', 'seller')) AS publicly_visible,
         ls.name AS solicitor_name, ls.firm AS solicitor_firm, ls.email AS solicitor_email,
         ls.licence AS solicitor_licence, (ls.directory_id IS NOT NULL) AS solicitor_from_list
       FROM listings l JOIN users u ON l.user_id = u.id

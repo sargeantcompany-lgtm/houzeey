@@ -114,7 +114,7 @@ export default function Admin() {
           <div className="admin-stats">
             {[
               { label: 'Total Users', val: stats.total_users, icon: '👥' },
-              { label: 'Active Listings', val: stats.active_listings, icon: '🏠' },
+              { label: stats.hidden_active_listings ? `Live listings (+${stats.hidden_active_listings} active but hidden: owner not ID-verified)` : 'Live listings', val: stats.active_listings, icon: '🏠', alert: stats.hidden_active_listings > 0 },
               { label: 'Total Offers', val: stats.total_offers, icon: '📋' },
               { label: 'Reviews', val: stats.total_reviews, icon: '⭐' },
               { label: 'Marketing Contacts', val: stats.total_contacts, icon: '📧' },
@@ -197,7 +197,10 @@ export default function Admin() {
                   </div>
                   <span className="listing-owner">{l.owner_name}</span>
                   <span className="listing-type">{l.type}</span>
-                  <span className={`listing-status status-${l.status}`}>{l.status}</span>
+                  <span>
+                    <span className={`listing-status status-${l.status}`}>{l.status}</span>
+                    {l.status === 'active' && l.publicly_visible === false && <span className="listing-location-cell"> Hidden: owner not ID-verified</span>}
+                  </span>
                   <div className="admin-actions">
                     {l.status === 'active' ? (
                       <button className="act-btn act-orange" onClick={() => updateListing(l.id, 'suspended')}>Suspend</button>

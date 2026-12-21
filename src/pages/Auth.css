@@ -216,3 +216,6 @@
 
 .auth-form label.auth-check { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; line-height: 1.4; }
 .auth-form label.auth-check input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: #1b6570; }
+
+/* Sign-up spam trap: off screen, not display:none (some bots skip hidden fields). */
+.auth-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

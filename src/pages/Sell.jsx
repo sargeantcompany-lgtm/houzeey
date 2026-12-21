@@ -193,7 +193,7 @@ export default function Sell() {
         <div className="container">
           <p className="eyebrow">List your property · Private sale</p>
           <h1>Sell your property yourself</h1>
-          <p className="muted">Free to list. Your home goes live as soon as you publish it. Your ID is already verified.</p>
+          <p className="muted">Free to list. Your home goes live as soon as you publish it.{!checkingIdentity && identityVerified ? ' Your ID is already verified.' : ''}</p>
         </div>
       </section>
 

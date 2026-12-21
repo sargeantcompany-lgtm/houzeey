@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Logo from '../components/Logo'
 import { loginPath, register, safeNext } from '../auth'
@@ -10,7 +10,9 @@ const ROLES = [
 ]
 
 export default function Register() {
-  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', role: 'buyer', email_matches: false })
+  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', role: 'buyer', email_matches: false, website: '' })
+  const openedAt = useRef(0)
+  if (!openedAt.current) openedAt.current = Date.now()
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
@@ -28,7 +30,7 @@ export default function Register() {
     if (form.password !== form.confirm) { setError('Passwords do not match.'); return }
     setLoading(true)
     try {
-      await register(form)
+      await register({ ...form, form_ms: Date.now() - openedAt.current })
       navigate(next, { replace: true })
     } catch (err) {
       setError(err.message || 'Registration failed')
@@ -70,6 +72,10 @@ export default function Register() {
             Confirm password
             <input type="password" name="confirm" value={form.confirm} onChange={handleChange} placeholder="••••••••" required />
           </label>
+          {/* Spam trap: hidden from people, filled in by bots. */}
+          <div className="auth-trap" aria-hidden="true">
+            <label>Website<input type="text" name="website" value={form.website} onChange={handleChange} tabIndex={-1} autoComplete="off" /></label>
+          </div>
           <label className="auth-check">
             <input type="checkbox" name="email_matches" checked={form.email_matches} onChange={handleChange} />
             <span>Email me homes that match what I&apos;m looking for. You can unsubscribe at any time.</span>

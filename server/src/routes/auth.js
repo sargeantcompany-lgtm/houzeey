@@ -9,6 +9,27 @@ import { sendAlertEmail } from '../email.js'
 
 const router = Router()
 
+// Spam protection for sign-up, with no outside service. Bots fill in every box, including a
+// hidden "website" box people never see; they submit in under a second; and they put links in
+// the name. The website sends form_ms (how long the form was open); the app doesn't, so that
+// check only runs when it's sent.
+const SIGNUP_MIN_MS = 2500
+const SIGNUPS_PER_IP_PER_HOUR = 5
+const signupsByIp = new Map()
+function tooManySignups(ip) {
+  const now = Date.now()
+  const recent = (signupsByIp.get(ip) || []).filter(t => now - t < 60 * 60 * 1000)
+  signupsByIp.set(ip, recent)
+  if (signupsByIp.size > 5000) for (const [k, v] of signupsByIp) if (!v.length) signupsByIp.delete(k)
+  return recent.length >= SIGNUPS_PER_IP_PER_HOUR
+}
+export function looksLikeSpamSignup(b) {
+  if (String(b.website || '').trim()) return true
+  if (b.form_ms !== undefined && !(Number(b.form_ms) >= SIGNUP_MIN_MS)) return true
+  if (/https?:|www\.|<|>|\.(com|net|ru|xyz|top|io)\b/i.test(String(b.name || ''))) return true
+  return false
+}
+
 // POST /api/auth/register
 router.post('/register', [
   body('name').trim().notEmpty().withMessage('Name is required')
@@ -23,6 +44,12 @@ router.post('/register', [
   }
 
   const { name, email, password, role } = req.body
+  if (looksLikeSpamSignup(req.body)) {
+    return res.status(400).json({ error: 'We couldn\'t create your account. Please try again, or email hello@houzeey.com.' })
+  }
+  if (tooManySignups(req.ip)) {
+    return res.status(429).json({ error: 'Too many new accounts from this connection. Please try again in an hour.' })
+  }
 
   try {
     const existing = await pool.query('SELECT id FROM users WHERE email = $1', [email])
@@ -41,6 +68,7 @@ router.post('/register', [
     )
 
     const user = result.rows[0]
+    signupsByIp.get(req.ip)?.push(Date.now()) ?? signupsByIp.set(req.ip, [Date.now()])
     res.status(201).json({ token: await createSession(user), user })
   } catch (err) {
     console.error(err)
