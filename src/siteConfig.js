@@ -9,6 +9,3 @@ export const LEGAL_ENTITY = 'Houzeey'
 export const LEGAL_UPDATED = '21 December 2026'
 
 export const SUPPORT_EMAIL = 'hello@houzeey.com'
-// These two must exist as aliases of hello@houzeey.com in Google Admin, or mail to them bounces.
-export const PRIVACY_EMAIL = 'privacy@houzeey.com'
-export const LEGAL_EMAIL = 'legal@houzeey.com'

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { getSession } from '../auth'
 import Post from '../craft/Post'
-import { Avatar, HouseArt, Icon, STATES, hueFor, listingImages, money, priceText, timeAgo, useSaved } from '../craft/ui'
+import { Avatar, HouseArt, Icon, STATES, hueFor, listingImages, priceText, timeAgo, useSaved } from '../craft/ui'
 import HowItWorksVideo from '../components/HowItWorksVideo'
 
 function StoryViewer({ stories, start, onClose }) {
@@ -58,7 +58,6 @@ function StoryViewer({ stories, start, onClose }) {
   )
 }
 
-const CALC_MAX = 15000000
 
 export default function Home() {
   const navigate = useNavigate()
@@ -70,7 +69,6 @@ export default function Home() {
   const [error, setError] = useState('')
   const [hasMore, setHasMore] = useState(false)
   const [states, setStates] = useState({})
-  const [calc, setCalc] = useState(900000)
   const [story, setStory] = useState(null)
   const [stats, setStats] = useState(null)
   const [query, setQuery] = useState('')
@@ -199,12 +197,7 @@ export default function Home() {
           )}
         </div>
         <div className="side-card side-sell">
-          <h2>Sell it yourself, keep the commission</h2>
-          <label className="field"><span>Your expected sale price</span>
-            <input type="range" min="200000" max={CALC_MAX} step="50000" value={calc} onChange={e => setCalc(Number(e.target.value))} />
-          </label>
-          <p className="side-calc">{money(calc)}{calc === CALC_MAX ? '+' : ''} home: keep about <strong>{money(calc * 0.022 + 3500)}</strong></p>
-          <p className="muted small-note">Typical 2.2% agent fee plus a $3,500 marketing package.</p>
+          <h2>A new, easy way to sell your home</h2>
           <Link className="btn btn-primary btn-block" to="/sell">Post your property</Link>
         </div>
         <div className="side-card">

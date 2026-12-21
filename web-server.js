@@ -236,6 +236,11 @@ const server = http.createServer(async (req, res) => {
       return send(req, res, 405, { 'Content-Type': 'text/plain; charset=utf-8', Allow: 'GET, HEAD' }, Buffer.from('Method not allowed'))
     }
     const pathname = new URL(req.url, 'http://x').pathname
+    // The Queensland guide became one page for QLD, NSW and VIC.
+    if (pathname.replace(/\/$/, '') === '/sell-my-own-home/queensland') {
+      res.writeHead(301, { Location: '/sell-my-own-home/queensland-nsw-victoria' })
+      return res.end()
+    }
     if (pathname === '/healthz') return send(req, res, 200, { 'Content-Type': 'text/plain' }, Buffer.from('ok'))
     if (pathname.startsWith('/homes/')) return await proxy(req, res, `/api/seo${pathname}`)
     if (pathname === '/sitemap.xml') return await proxy(req, res, '/api/seo/sitemap.xml', addGuidesToSitemap)

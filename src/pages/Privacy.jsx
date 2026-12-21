@@ -1,4 +1,4 @@
-import { LEGAL_ENTITY, LEGAL_UPDATED, PRIVACY_EMAIL } from '../siteConfig'
+import { LEGAL_ENTITY, LEGAL_UPDATED, SUPPORT_EMAIL } from '../siteConfig'
 import './Legal.css'
 
 export default function Privacy() {
@@ -48,7 +48,7 @@ export default function Privacy() {
             </ul>
 
             <h2>4. Identity and legal review</h2>
-            <p>ID checks are carried out by our verification partner, Didit (didit.me). When you do the check, you give your ID document and a selfie to Didit, not to Houzeey. Didit checks them, including against Australian government records, and tells Houzeey only whether you passed. Didit stores this information in the European Union (Ireland) under its own privacy policy. ID documents uploaded to Houzeey's earlier manual check are kept only until they are deleted and are accessible only to authorised Houzeey staff. Solicitor or conveyancer contact details and attestations are used to request and record review of a private-sale listing. Houzeey does not independently verify professional registration through the invitation link. Do not include confidential legal advice in a listing or review note.</p>
+            <p>ID checks are carried out by our verification partner, Didit (didit.me). When you do the check, you give your ID document and a selfie to Didit, not to Houzeey. Didit checks them, including against Australian government records, and tells Houzeey only whether you passed. Didit stores this information in the European Union (Ireland) under its own privacy policy. Solicitor or conveyancer contact details and attestations are used to request and record review of a private-sale listing. Houzeey does not independently verify professional registration through the invitation link. Do not include confidential legal advice in a listing or review note.</p>
 
             <h2>5. Data retention</h2>
             <ul>
@@ -81,7 +81,7 @@ export default function Privacy() {
             <p>We'll notify users of material changes to this policy via email or prominent notice on the platform.</p>
 
             <h2>11. Contact us</h2>
-            <p>Privacy queries: <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a><br />
+            <p>Privacy queries: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a><br />
             {LEGAL_ENTITY}, Australia</p>
           </div>
         </div>

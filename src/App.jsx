@@ -55,7 +55,8 @@ export default function App() {
             <Route path="/marketplace" element={<Navigate to="/buy" replace />} />
             <Route path="/guides" element={<Guides />} />
             <Route path="/sell-my-own-home" element={<GuidePage />} />
-            <Route path="/sell-my-own-home/queensland" element={<GuidePage />} />
+            <Route path="/sell-my-own-home/queensland-nsw-victoria" element={<GuidePage />} />
+            <Route path="/sell-my-own-home/queensland" element={<Navigate to="/sell-my-own-home/queensland-nsw-victoria" replace />} />
             <Route path="/how-much-commission-will-i-save" element={<GuidePage />} />
             <Route path="/how-to-price-your-home" element={<GuidePage />} />
             <Route path="/faq" element={<GuidePage />} />

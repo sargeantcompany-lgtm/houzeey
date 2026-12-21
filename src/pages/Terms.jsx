@@ -1,4 +1,4 @@
-import { LEGAL_EMAIL, LEGAL_ENTITY, LEGAL_UPDATED } from '../siteConfig'
+import { LEGAL_ENTITY, LEGAL_UPDATED, SUPPORT_EMAIL } from '../siteConfig'
 import './Legal.css'
 
 export default function Terms() {
@@ -66,13 +66,13 @@ export default function Terms() {
             <p>All platform content, design and code is owned by {LEGAL_ENTITY}. Property photos and descriptions remain the property of the listing owner but you grant Houzeey a licence to display them on the platform and to post them, with your home's suburb, price and listing code, on Houzeey's own social media pages (such as Facebook and Instagram) while your home is listed. These posts never show your name, contact details or street address.</p>
 
             <h2>12. Governing Law</h2>
-            <p>These Terms are governed by the laws of New South Wales, Australia. Any disputes will be subject to the exclusive jurisdiction of NSW courts.</p>
+            <p>These Terms are governed by the laws of Queensland, Australia. Any disputes will be subject to the exclusive jurisdiction of Queensland courts.</p>
 
             <h2>13. Changes to These Terms</h2>
             <p>We may update these Terms from time to time. Continued use of the platform after changes constitutes acceptance of the updated Terms.</p>
 
             <h2>14. Contact</h2>
-            <p>For legal enquiries: <a href={`mailto:${LEGAL_EMAIL}`}>{LEGAL_EMAIL}</a></p>
+            <p>For legal enquiries: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
           </div>
         </div>
       </div>

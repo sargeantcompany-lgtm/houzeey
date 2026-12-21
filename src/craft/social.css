@@ -114,9 +114,7 @@
 .me-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; text-align: center; }
 .me-stats a { text-decoration: none; font-size: 12.5px; color: var(--muted); display: grid; padding: 8px 4px; border-radius: var(--radius-sm); background: var(--bg-alt); }
 .me-stats b { font-size: 18px; color: var(--ink-strong); }
-.side-sell input[type=range] { accent-color: var(--brand); padding: 0; min-height: 0; border: 0; }
-.side-calc { margin: 0 0 4px; }
-.side-calc strong { color: var(--success); font-size: 18px; }
+.side-sell h2 { margin-bottom: 14px; }
 .mini-steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; font-size: 14.5px; }
 .state-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .state-chips .chip { padding: 6px 12px; }

@@ -56,42 +56,56 @@ export const GUIDE_PAGES = [
     sections: [
       { heading: 'What does it cost?', paragraphs: ['Houzeey is free to use.'] },
       { heading: 'Rules in your state', paragraphs: [
-        'Each state has its own disclosure rules and cooling-off period. Read the [Queensland guide](/sell-my-own-home/queensland) and check the rules for your state with your solicitor or conveyancer.',
+        'Each state has its own disclosure rules and cooling-off period. Read [what you need in Queensland, New South Wales or Victoria](/sell-my-own-home/queensland-nsw-victoria) and check the rules with your solicitor or conveyancer.',
       ] },
     ],
   },
   {
-    path: '/sell-my-own-home/queensland',
+    path: '/sell-my-own-home/queensland-nsw-victoria',
     kind: 'article',
-    approved: true, // 21 December 2026: no solicitor, go ahead (Aslam). Rules checked against Queensland law as at today.
+    approved: true, // 21 December 2026: one page for QLD, NSW and VIC instead of one per state (Aslam). Rules as at today.
     checkBy: 'Adam',
     updated: '21 December 2026',
-    title: 'What do I need to sell my own home in Queensland?',
-    description: 'What a Queensland owner needs to sell privately: the Form 2 seller disclosure statement, certificates, contract, cooling-off and settlement.',
+    title: 'What do I need to sell my own home in Queensland, New South Wales or Victoria?',
+    description: 'The paperwork a private seller needs in QLD, NSW and VIC: disclosure documents, the contract, cooling-off and settlement, with the differences between the states.',
     answer: [
-      'In Queensland, you must give the buyer a seller disclosure statement (Form 2) and the prescribed certificates before they sign the contract. Your solicitor or conveyancer prepares these and the contract of sale for you.',
+      'In every state, the buyer must get the seller’s disclosure documents before they sign the contract, and a solicitor or conveyancer prepares them for you. What the documents are called, and how long the buyer’s cooling-off period is, depends on your state.',
+      { ol: [
+        '*Queensland:* a Form 2 seller disclosure statement with prescribed certificates. Cooling-off is 5 business days.',
+        '*New South Wales:* a contract for sale with the prescribed documents attached. Cooling-off is 5 business days.',
+        '*Victoria:* a Section 32 vendor’s statement, plus the due diligence checklist for buyers. Cooling-off is 3 business days.',
+      ] },
     ],
     sections: [
-      { heading: 'The seller disclosure statement', paragraphs: [
-        'Since 1 August 2025, sellers in Queensland must give buyers a Form 2 seller disclosure statement before the contract is signed. It covers things like the title, easements, zoning, rates, pool safety and, for units and townhouses, body corporate details.',
+      { heading: 'What’s the same in every state', paragraphs: [
+        'You need a solicitor or conveyancer who works in your state. They prepare the disclosure documents and the contract, and handle settlement.',
+        'Agreeing an offer on Houzeey records the terms, but nothing is legally binding until the contract is signed.',
+        'The Australian Taxation Office requires a clearance certificate from Australian resident sellers, or the buyer must hold back part of the price. Ask your solicitor or conveyancer about this early.',
+        'Your home must have working smoke alarms that meet your state’s rules. If you have a pool or spa, it needs the right safety certificate or notice for your state.',
+        'If you have a mortgage, your lender needs to be told so it can be paid out at settlement.',
+      ] },
+      { heading: 'Queensland', paragraphs: [
+        'Since 1 August 2025, sellers must give buyers a Form 2 seller disclosure statement before the contract is signed. It covers things like the title, easements, zoning, rates, pool safety and, for units and townhouses, body corporate details.',
         'It comes with prescribed certificates, such as a title search, the registered plan, and recent rates and water notices. If it is missing or wrong, the buyer may be able to end the contract before settlement.',
+        'Buyers usually have a five business day cooling-off period after they receive the signed contract. A buyer who ends the contract during cooling-off may have to pay a small termination amount set by law.',
+        'If you have a pool, you need a pool safety certificate, or a notice of no pool safety certificate given before the contract is signed. Smoke alarms must meet Queensland’s current rules.',
       ] },
-      { heading: 'The contract', paragraphs: [
-        'Your solicitor or conveyancer prepares the contract of sale and checks the disclosure statement with you. Agreeing an offer on Houzeey records the terms, but nothing is legally binding until the contract is signed.',
+      { heading: 'New South Wales', paragraphs: [
+        'Before a buyer signs, the contract for sale must have the prescribed documents attached. These include a title search, the registered plan, a planning certificate from the council and a drainage diagram. Have the contract ready before you start showing buyers.',
+        'If you have a pool or spa, a pool compliance certificate (or a valid occupation certificate or non-compliance certificate) must be attached to the contract.',
+        'Buyers usually have a five business day cooling-off period. A buyer who ends the contract during cooling-off loses 0.25% of the price. The buyer’s solicitor can waive cooling-off with a certificate, and there is no cooling-off at auction.',
       ] },
-      { heading: 'Cooling-off', paragraphs: [
-        'Buyers in Queensland usually have a five business day cooling-off period after they receive the signed contract. A buyer who ends the contract during cooling-off may have to pay a small termination amount set by law.',
+      { heading: 'Victoria', paragraphs: [
+        'You must give the buyer a vendor’s statement, called a Section 32, before they sign the contract. It covers the title, easements, zoning, rates and other outgoings, building permits, and owners corporation details for units and townhouses. If it is missing or wrong, the buyer may be able to end the contract before settlement.',
+        'You must also make Consumer Affairs Victoria’s due diligence checklist available to buyers, for example at inspections and with your listing.',
+        'Buyers usually have a three business day cooling-off period after signing. A buyer who ends the contract then may lose $100 or 0.2% of the price, whichever is more. There is no cooling-off at auction.',
+        'Pools and spas must be registered with your council, with a current compliance certificate.',
       ] },
-      { heading: 'Other things to check', paragraphs: [
-        'If your property has a pool, you need a pool safety certificate, or the right notice if you do not have one.',
-        'Your home must have smoke alarms that meet Queensland’s current rules.',
-        'The Australian Taxation Office requires a clearance certificate from Australian resident sellers, or the buyer must withhold part of the price. Ask your solicitor or conveyancer about this early.',
-      ] },
-      { heading: 'Selling on Houzeey in Queensland', paragraphs: [
-        'You can list before you choose a solicitor or conveyancer, but you need one before you accept an offer. Engage them early so the disclosure statement is ready before buyers want to sign. Read the [step-by-step guide](/sell-my-own-home) to see how the rest works.',
+      { heading: 'Selling on Houzeey', paragraphs: [
+        'You can list before you choose a solicitor or conveyancer, but you need one before you accept an offer. Engage them early so your disclosure documents are ready before buyers want to sign. Read the [step-by-step guide](/sell-my-own-home) to see how the rest works.',
       ] },
     ],
-    note: 'General information only, not legal advice. Rules change, so confirm the current requirements with a Queensland solicitor or conveyancer.',
+    note: 'General information only, not legal advice. Rules change, so confirm the current requirements with a solicitor or conveyancer in your state.',
   },
   {
     path: '/how-much-commission-will-i-save',
